@@ -67,8 +67,12 @@ export function dashboardFeed(feed: EventFeed, following: Following | null): { f
 
 /** The member's follows, read from the backend as the member. Null when that is not possible. */
 export async function memberFollowing(): Promise<Following | null> {
-  const answer = await fromBackend<{ preferences?: Partial<Following> }>("/api/me/preferences").catch(() => null)
-  const prefs = answer?.preferences
+  return followingOf(await fromBackend<unknown>("/api/me/preferences").catch(() => null))
+}
+
+/** The preferences route answers with the preferences object itself. Anything else is unusable. */
+export function followingOf(answer: unknown): Following | null {
+  const prefs = answer as Partial<Following> | null
   if (!prefs || !Array.isArray(prefs.favorites) || !Array.isArray(prefs.leagues) || !Array.isArray(prefs.players)) return null
   return { favorites: prefs.favorites, leagues: prefs.leagues, players: prefs.players }
 }

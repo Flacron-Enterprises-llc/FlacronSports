@@ -55,7 +55,10 @@ export async function refreshYoutubeLive(now: Date = new Date()): Promise<Record
   await writeSnapshot(STORE_PATH, store, store.at)
   memory = { store, at: Date.now() }
   const shown = store.streams.filter(showable)
-  return { channels: list.length, read, failed, streams: store.streams.length, live: store.streams.filter((stream) => stream.state === "live").length, shown: shown.length, pending: store.streams.filter((stream) => stream.decision === "pending" && stream.state !== "ended").length }
+  const found = new Set(list.map((channel) => channel.handle))
+  // For the job log: what an operator needs to see why a stream on air is not shown.
+  const waiting = store.streams.filter((stream) => !showable(stream) && (stream.state === "live" || stream.state === "upcoming")).slice(0, 8).map((stream) => `${stream.handle}: ${stream.title.slice(0, 70)} [${stream.note}]`)
+  return { unresolved: [...APPROVED_CHANNELS].filter((handle) => !found.has(handle)), waiting, channels: list.length, read, failed, streams: store.streams.length, live: store.streams.filter((stream) => stream.state === "live").length, shown: shown.length, pending: store.streams.filter((stream) => stream.decision === "pending" && stream.state !== "ended").length }
 }
 
 export interface PublicStream {

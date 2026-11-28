@@ -50,14 +50,34 @@ function africaSection(feed: EventFeed, known: CompetitionHit[], needle: string)
 }
 
 /** One unreachable source costs its own section, never the whole page. */
+/** Provider lookups wait in the shared call queue, so a page answers within this and says it is partial. */
+const LOOKUP_DEADLINE_MS = 4000
+const LOOKUP_FRESH_MS = 10 * 60_000
+const LOOKUP_MAX = 200
+const lookups = new Map<string, { at: number; result: Promise<unknown> }>()
+
+/** The same term within ten minutes reuses the answer; a slow one is cut off, not waited for. */
+export function remembered<T>(key: string, run: () => Promise<T>, now = Date.now()): Promise<T> {
+  const known = lookups.get(key)
+  let result = known && now - known.at < LOOKUP_FRESH_MS ? (known.result as Promise<T>) : null
+  if (!result) {
+    result = run()
+    lookups.set(key, { at: now, result })
+    // A failed lookup is not kept, so the next search asks again.
+    result.catch(() => lookups.delete(key))
+    while (lookups.size > LOOKUP_MAX) lookups.delete(lookups.keys().next().value as string)
+  }
+  return Promise.race([result, new Promise<T>((_, reject) => setTimeout(() => reject(new Error("lookup_slow")), LOOKUP_DEADLINE_MS))])
+}
+
 export async function globalSearch(query: string, locale: Locale, sport?: SportId): Promise<SearchResults> {
   const needle = query.trim()
   const named = needle.length >= 2
   const [feed, catalogue, teams, players, reports] = await Promise.allSettled([
     getEvents({ sport }),
     allCompetitions(),
-    named ? searchTeams(needle, sport) : Promise.resolve([]),
-    named ? searchPlayers(needle) : Promise.resolve([]),
+    named ? remembered(`teams:${sport ?? ""}:${needle.toLowerCase()}`, () => searchTeams(needle, sport)) : Promise.resolve([]),
+    named ? remembered(`players:${needle.toLowerCase()}`, () => searchPlayers(needle)) : Promise.resolve([]),
     named ? listPublishedReports(locale) : Promise.resolve({ state: "ok" as const, reports: [] }),
   ])
 

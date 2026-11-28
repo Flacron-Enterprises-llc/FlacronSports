@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { usePathname, useRouter } from "next/navigation"
 import { usePreferences } from "@/components/account/prefs-provider"
-import { authFetch } from "@/lib/auth-fetch"
+import { useAccount } from "@/components/dashboard/account-context"
 import { useLocale } from "@/lib/use-locale"
 
 /** Raise this when steps change materially so people see the new tour once. */
@@ -36,7 +36,8 @@ export function AppTour() {
   const pathname = usePathname()
   const router = useRouter()
   const [index, setIndex] = useState<number | null>(null)
-  const [plan, setPlan] = useState<string>("basic")
+  // The account already holds the plan; asking billing again cost a request on every page load.
+  const { plan } = useAccount()
   const [box, setBox] = useState<DOMRect | null>(null)
   const panel = useRef<HTMLDivElement>(null)
 
@@ -49,13 +50,6 @@ export function AppTour() {
     return [...base, { id: plan === "basic" ? "upgrade" : "billing", target: "/app/billing" }, { id: "settings", target: "/app/settings" }]
   }, [plan])
 
-  useEffect(() => {
-    if (!signedIn) return
-    authFetch("/api/billing/status")
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => data?.plan && setPlan(data.plan))
-      .catch(() => undefined)
-  }, [signedIn])
 
   // First login only: completion is stored per user and never forced again.
   useEffect(() => {

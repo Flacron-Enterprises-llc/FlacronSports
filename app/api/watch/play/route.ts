@@ -2,6 +2,7 @@ import { NextResponse } from "next/server"
 import { apiErrorResponse } from "@/lib/api-auth"
 import { requireMember } from "@/lib/billing/require-plan"
 import { clipPlayer, viewingFor } from "@/lib/video/catalog"
+import { streamPlayer } from "@/lib/video/live-streams"
 
 export const dynamic = "force-dynamic"
 
@@ -19,6 +20,12 @@ export async function GET(request: Request) {
     if (!/^[0-9a-f]{16}$/.test(clip)) return NextResponse.json({ error: "Invalid clip" }, { status: 400 })
     const embedUrl = await clipPlayer(clip)
     return NextResponse.json({ video: embedUrl ? { embedUrl } : null, checkedAt: new Date().toISOString() })
+  }
+  const stream = params.get("stream")
+  if (stream !== null) {
+    if (!/^[\w-]{11}$/.test(stream)) return NextResponse.json({ error: "Invalid stream" }, { status: 400 })
+    const result = await streamPlayer(stream, request.headers.get("cloudfront-viewer-country"))
+    return NextResponse.json({ video: "embedUrl" in result ? { embedUrl: result.embedUrl, youtubeId: stream } : null, blocked: "blocked" in result ? result.blocked : null, checkedAt: new Date().toISOString() })
   }
   const match = params.get("match") ?? ""
   if (!/^tsdb-\d{1,12}$/.test(match)) return NextResponse.json({ error: "Invalid match" }, { status: 400 })

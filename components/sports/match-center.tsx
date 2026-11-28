@@ -10,6 +10,9 @@ import { authFetch } from "@/lib/auth-fetch"
 import { trackFeatureUsed } from "@/lib/growth-engine"
 import { useLocale } from "@/lib/use-locale"
 import type { MatchViewing } from "@/lib/video/catalog"
+import type { PublicStream } from "@/lib/video/live-streams"
+import { LocalTime } from "@/components/sports/parts"
+import { cn } from "@/lib/utils"
 import { BroadcastGroups } from "@/components/video/broadcast-groups"
 import { ClipPlayer } from "@/components/video/clip-player"
 import { HighlightPlayer } from "@/components/video/highlight-player"
@@ -85,10 +88,12 @@ export function MatchPlayer({ title }: { title: string }) {
 
   const clips = result?.clips ?? []
   const clipLead = clips.find((clip) => clip.kind === "live") ?? clips.find((clip) => clip.kind === "highlight") ?? clips.find((clip) => clip.kind === "goal")
-  if (result?.video || clipLead) {
+  const streams = result?.streams ?? []
+  if (result?.video || clipLead || streams.length > 0) {
     return (
       <section aria-label={t.match.viewing} className="fs-rise mt-3 overflow-hidden rounded-xl border border-line bg-surface shadow-[var(--shadow-sm)]">
         <div className="mx-auto max-w-3xl space-y-4 p-3">
+          {streams.map((stream) => <OfficialStream key={stream.videoId} stream={stream} />)}
           {clipLead && <ClipPlayer leadId={clipLead.id} videos={clips} title={title} thumbnailUrl={result?.clipThumbnail} />}
           {result?.video && <HighlightPlayer matchId={matchId} title={title} channel={result.video.channel} />}
         </div>
@@ -104,6 +109,23 @@ export function MatchPlayer({ title }: { title: string }) {
   )
 }
 
+/** An official stream: always labelled with its channel, and "starts at" until it is on air. */
+function OfficialStream({ stream }: { stream: PublicStream }) {
+  const { t } = useLocale()
+  return (
+    <div>
+      <p className="mb-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-ink">
+        <span className={cn("inline-flex items-center gap-1.5", stream.state === "live" ? "text-live" : "text-ink-2")}><Radio aria-hidden className="size-4" /> {t.watch.officialLive}</span>
+        {stream.state === "upcoming" && stream.startUTC && <span className="text-xs font-medium text-ink-2">{t.watch.liveSoon.replace("{time}", "")}<LocalTime iso={stream.startUTC} mode="datetime" /></span>}
+      </p>
+      {stream.playable
+        ? <HighlightPlayer streamId={stream.videoId} live title={stream.title} thumbnailUrl={`https://i.ytimg.com/vi/${stream.videoId}/hqdefault.jpg`} channel={stream.channel} />
+        : <p className="rounded-lg bg-surface-muted px-3 py-2.5 text-sm text-ink-2">{t.watch.regionBlocked}</p>}
+      <p className="mt-1.5 text-xs leading-5 text-ink-2">{t.watch.officialLiveNote.replace("{channel}", stream.channel)}</p>
+    </div>
+  )
+}
+
 export function ViewingPanel() {
   const { t } = useLocale()
   const { prefs } = usePreferences()
@@ -112,7 +134,7 @@ export function ViewingPanel() {
   const official = result?.options.find((option) => option.action === "official_broadcaster" && option.url)
   const following = result?.options.some((option) => option.action === "follow_live")
   const clips = (result?.clips ?? []).filter((clip) => clip.kind !== "match")
-  const streaming = clips.some((clip) => clip.kind === "live")
+  const streaming = clips.some((clip) => clip.kind === "live") || (result?.streams ?? []).length > 0
 
   return (
     <Panel title={t.match.viewing} icon={<PlayCircle aria-hidden />}>

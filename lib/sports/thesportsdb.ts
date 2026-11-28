@@ -202,7 +202,7 @@ export function normalizeEvent(row: RawEvent, sportId: SportId, now: Date = new 
     competition: { id: raw.idLeague ?? null, name: raw.strLeague || "Unknown competition", country: raw.strCountry ?? null },
     scheduledStartUTC: toUtc(raw.strTimestamp),
     providerStatus: raw.strStatus ?? null,
-    venue: raw.strVenue || null,
+    venue: placeName(raw.strVenue),
     provider: { name: PROVIDER_NAME, eventId: raw.idEvent },
     sourceUpdatedAt: null,
     videoUrl: raw.strVideo || null,
@@ -220,7 +220,7 @@ export function normalizeEvent(row: RawEvent, sportId: SportId, now: Date = new 
 
   const infer = (settled: boolean) => inferStatus(raw, settled, now)
   if (sportId === "cricket") return { ...shared, ...teams, ...cricketFields(raw, teams.participants.map((side) => side.name), infer), dateOnly: isDateOnly(raw) }
-  const individual = { dateOnly: isDateOnly(raw), venue: raw.strVenue || raw.strCity || null }
+  const individual = { dateOnly: isDateOnly(raw), venue: placeName(raw.strVenue) ?? placeName(raw.strCity) }
   if (sportId === "tennis") return { ...shared, ...individual, ...tennisFields(raw, infer) }
   if (sportId === "combat-sports") return { ...shared, ...individual, ...combatFields(raw, infer) }
   if (sportId === "motorsport") return { ...shared, ...individual, ...motorsportFields(raw, infer) }
@@ -234,4 +234,10 @@ export function normalizeEvent(row: RawEvent, sportId: SportId, now: Date = new 
     ? teamBreakdown(raw.strResult, sportId, { home: teams.participants[0].name, away: teams.participants[1].name, homeScore: score.home, awayScore: score.away }, { home: parseScore(raw.intHomeScoreExtra), away: parseScore(raw.intAwayScoreExtra) })
     : null
   return { ...shared, ...teams, status, score, ...(clock ? { clock } : {}), ...finish(raw, sportId), ...(breakdown ? { breakdown } : {}), ...(sportId === "football" ? { details: footballDetails(raw) } : sportId === "basketball" ? { details: basketballDetails(raw) } : sportId === "american-football" ? { details: americanFootballDetails(raw) } : sportId === "rugby" ? { details: rugbyDetails(raw) } : sportId === "volleyball" ? { details: volleyballDetails(raw, status === "finished"), ...(isDateOnly(raw) ? { dateOnly: true } : {}) } : {}) }
+}
+
+/** The feed writes placeholders such as "Unknown" where it has no venue. Those are no venue. */
+export function placeName(value: string | null | undefined): string | null {
+  const text = value?.trim()
+  return text && !/^(unknown|tbd|tba|n\/?a|none|-+)$/i.test(text) ? text : null
 }

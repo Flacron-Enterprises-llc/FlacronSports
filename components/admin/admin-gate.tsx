@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import Link from "next/link"
-import { Gauge, Newspaper, Radar, ScrollText, ShieldAlert, Wallet } from "lucide-react"
+import { Gauge, Newspaper, Radar, Radio, ScrollText, ShieldAlert, Wallet } from "lucide-react"
 import { Tabs } from "@/components/dashboard/controls"
 import { btn, EmptyState, ListSkeleton, Notice } from "@/components/site/states"
 import { authFetch } from "@/lib/auth-fetch"
@@ -13,13 +13,14 @@ import { CommunityTab } from "./community-tab"
 import { CoverageTab } from "./coverage-tab"
 import { EditorialTab } from "./editorial-tab"
 import { OperationsTab } from "./operations-tab"
+import { StreamsTab } from "./streams-tab"
 import { CARD, Fact, FIELD, Status, useAdminData } from "./shared"
 
 type Role = "moderator" | "editor" | "admin"
-type Tab = "operations" | "coverage" | "editorial" | "moderation" | "community" | "billing"
+type Tab = "operations" | "coverage" | "streams" | "editorial" | "moderation" | "community" | "billing"
 
-const TABS: Record<Role, Tab[]> = { admin: ["operations", "coverage", "editorial", "moderation", "community", "billing"], moderator: ["moderation", "community"], editor: ["editorial"] }
-const TAB_ICONS = { operations: Gauge, coverage: Radar, editorial: Newspaper, moderation: ShieldAlert, community: ScrollText, billing: Wallet }
+const TABS: Record<Role, Tab[]> = { admin: ["operations", "coverage", "streams", "editorial", "moderation", "community", "billing"], moderator: ["moderation", "community"], editor: ["editorial"] }
+const TAB_ICONS = { operations: Gauge, coverage: Radar, streams: Radio, editorial: Newspaper, moderation: ShieldAlert, community: ScrollText, billing: Wallet }
 
 interface Report {
   id: string
@@ -163,6 +164,7 @@ export function AdminGate() {
       <Tabs<Tab> value={tab ?? tabs[0]} onChange={setTab} tabs={tabs.map((id) => ({ value: id, label: t.admin.tabs[id], icon: <TabIcon id={id} /> }))} label={t.admin.title}>
         {(tab ?? tabs[0]) === "operations" && <OperationsTab />}
         {(tab ?? tabs[0]) === "coverage" && <CoverageTab />}
+        {(tab ?? tabs[0]) === "streams" && <StreamsTab />}
         {(tab ?? tabs[0]) === "editorial" && <EditorialTab />}
         {(tab ?? tabs[0]) === "moderation" && <ModerationTab />}
         {(tab ?? tabs[0]) === "community" && <CommunityTab />}

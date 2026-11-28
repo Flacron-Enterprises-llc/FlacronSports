@@ -57,14 +57,19 @@ export function ClipGrid({ clips, href, even, moreLabel }: { clips: Clip[]; href
 }
 
 /** Streams the video feed lists for a game on now. The note says no more than that. */
-export function StreamGrid({ streams, href, label }: { streams: LiveStream[]; href: Href; label: string }) {
+export function StreamGrid({ streams, href, label, officialLabel = label }: { streams: LiveStream[]; href: Href; label: string; officialLabel?: string }) {
   return (
     <ul className={GRID_EVEN}>
       {streams.map((item) => (
         <li key={item.id} className={CARD}>
-          <HighlightPlayer flush live clipId={item.id} title={item.title} thumbnailUrl={item.thumbnailUrl} />
+          {item.official
+            ? <HighlightPlayer flush live streamId={item.id} title={item.title} thumbnailUrl={item.thumbnailUrl} channel={item.official.channel} />
+            : <HighlightPlayer flush live clipId={item.id} title={item.title} thumbnailUrl={item.thumbnailUrl} />}
           <div className="px-3 pt-2">
-            <p className="inline-flex items-center gap-1.5 text-xs font-semibold text-live"><Radio aria-hidden className="size-3.5" /> {label}</p>
+            <p className={cn("inline-flex flex-wrap items-center gap-1.5 text-xs font-semibold", item.official?.state === "upcoming" ? "text-ink-2" : "text-live")}>
+              <Radio aria-hidden className="size-3.5" /> {item.official ? officialLabel : label}
+              {item.official?.state === "upcoming" && item.official.startUTC && <span className="font-medium">· <LocalTime iso={item.official.startUTC} mode="datetime" /></span>}
+            </p>
             {item.matchId ? <Link href={href(`/app/match/${item.matchId}`)} className={cn("block", clipTitle)}>{item.title}</Link> : <p className="mt-0.5 line-clamp-2 text-[15px] font-semibold leading-5 text-ink">{item.title}</p>}
             <p className="mt-0.5 truncate text-[13px] text-ink-2">{item.competition}</p>
           </div>

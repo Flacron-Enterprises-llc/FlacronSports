@@ -19,6 +19,7 @@ import { selectForReports } from "@/lib/sports/priority"
 import type { EventFeed, SportId } from "@/lib/sports/types"
 import { videoFor } from "@/lib/video/catalog"
 import { refreshClips, storedClips } from "@/lib/video/scorebat"
+import { refreshYoutubeLive } from "@/lib/video/live-streams"
 import { collectLeagueEvents, enabledSports, feedIsLimited, getEvent, getEvents, getMatchDetail, providerStatus, refreshBroadcasts, refreshCricketData, sportFeedStates, storedEvents, utcDate } from "@/lib/sports/service"
 import type { SportEvent } from "@/lib/sports/types"
 
@@ -254,10 +255,12 @@ async function tick(db: Firestore, now: Date) {
   const [cricketScores] = Object.values(await runIsolated({ cricketScores: () => refreshCricketData(now) }))
   const context = await loadContext(db, now)
   const jobs = await runIsolated(Object.fromEntries(JOB_NAMES.map((name) => [name, () => JOBS[name](context)])))
+  // After the day is refreshed, so a stream can be tied to a game added this run.
+  const [youtubeLive] = Object.values(await runIsolated({ youtubeLive: () => refreshYoutubeLive(now) }))
   await recordCoverage(db, context.events, now.toISOString()).catch((error: unknown) => {
     console.error("Coverage not recorded", error instanceof Error ? error.message : "unknown")
   })
-  return { feed: { yesterday: context.yesterday.state, today: context.today.state, events: context.events.length }, cricketScores, ...jobs }
+  return { feed: { yesterday: context.yesterday.state, today: context.today.state, events: context.events.length }, cricketScores, youtubeLive, ...jobs }
 }
 
 /**

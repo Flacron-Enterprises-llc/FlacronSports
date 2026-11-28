@@ -7,67 +7,10 @@ import { byImportance, isMajorCompetition } from "@/lib/sports/priority"
 import type { FeedState, SportEvent, SportId } from "@/lib/sports/types"
 import { buildFacets, clipFacets, competitionKey, eventFacets, matchesWatch, SPORT_FACETS, type FacetChoice, type FacetKey, type FacetValues, type WatchFacet, type WatchItem } from "./facets"
 import { clipVideos, newestFirst, pageVideo, storedClips, streamOpen, type Clip, type ClipVideo, type StoredClip, type StoredVideo } from "./scorebat"
+import { isApprovedChannel } from "./channels"
+import { streamsForMatch, streamsNow, type PublicStream } from "./live-streams"
 import { evaluateViewing, type ViewingResult, type VideoSource, type VideoType } from "./viewing"
 
-/**
- * Official league, tour and rights-holder channels. A feed listing a video is not
- * permission to show it, so anything else is left out and logged for review.
- */
-const APPROVED_CHANNELS = new Set([
-  "nba", "nfl", "nhl", "mlb", "wnba", "mls", "khl", "nbl", "basketballcl", "espncfb", "ufc", "pfl", "f1", "formula1", "motogp", "pgatour", "lpga", "atptour", "wta", "icc",
-  "premierleague", "laliga", "laligaeasports", "bundesliga", "seriea", "ligue1", "uefa", "fifa", "cafonline", "concacaf", "conmebol",
-  "tntsportsar", "tntsportsbr", "tntsportsuk", "espnfc", "espn", "skysports", "skysportsfootball", "skysportspremierleague", "beinsports", "dazn", "cbssportsgolazo", "nbcsports",
-  // Added 2026-11-07 from the channels the feed really lists, each tied to its league or rights holder.
-  // Football
-  "theafchub", // Asian Football Confederation: AFC Champions League Elite and Two
-  "ligaprofesional", // Argentine league, run by the AFA
-  "aleagues", // Australian A-Leagues
-  "usl", // United Soccer League
-  "cplsoccer", // Canadian Premier League
-  "theefl", // English Football League
-  "laligahypermotion", // LaLiga's second division
-  "ligabbvamx", // Liga MX
-  "ligafutve", // Venezuelan league
-  "ekstraklasa", // Polish league
-  "jleagueinternational", // J.League
-  "vsportsportugal", // Liga Portugal
-  "bundesliga-at", // Austrian Bundesliga
-  "prvaligats", // Slovenian league
-  "winsportstv", // Colombian league rights holder through 2026; review when the contract ends
-  "l1max_", // Peruvian Liga 1 rights holder
-  "futvcr", // Costa Rican league rights holder, for its share of the clubs
-  "tntsportscl", // Chilean league rights holder, to 2033
-  "orangesportromania", // Romanian SuperLiga broadcaster; latest source undated, so review first
-  "tntsportsfootball", // UK rights holder: UEFA Champions League, MotoGP
-  // Basketball
-  "euroleague", // EuroLeague Basketball
-  "bkteurocup", // EuroCup, run by EuroLeague Basketball
-  // American football
-  "cfl", // Canadian Football League
-  // Baseball
-  "kbo1982", // Korean KBO League
-  // Tennis
-  "tennistv", // ATP Tour's own streaming service
-  "rolandgarros", "wimbledon", "usopen", // The Grand Slams' own channels
-  "mcrolexmasters", // Monte-Carlo Masters
-  // Cricket
-  "bigbash", // Cricket Australia's Big Bash League
-  "windiescricket", // Cricket West Indies
-  "foxcricket", // Fox Sports Australia, the Australian rights holder
-  // Rugby
-  "unitedrugbychampionship", // United Rugby Championship
-  "rlwc2026", // Rugby League World Cup
-  "prem-rugby", // Premiership Rugby
-  "sixnationsrugby", // Six Nations
-  // Volleyball
-  "cevolleyball", // European Volleyball Confederation
-  // Combat sports
-  "daznboxing", // DAZN's boxing channel, rights holder for the cards it lists
-  "nolimitboxingau", // No Limit Boxing, promoter of its own cards
-  "tntfightsports", // TNT Sports, rights holder for UFC and boxing
-  // Motorsport
-  "tntsports", // UK rights holder: MotoGP, Premiership Rugby
-])
 
 const VERIFY_TTL_MS = 3_600_000
 const OEMBED_TIMEOUT_MS = 5000
@@ -136,6 +79,8 @@ export interface LiveStream {
   competition: string
   matchId: string | null
   thumbnailUrl: string | null
+  /** Set for an official YouTube live stream; the id is then the YouTube video id. */
+  official?: { channel: string; state: "live" | "upcoming"; startUTC: string | null }
 }
 
 export interface NextGame {
@@ -153,7 +98,7 @@ export interface WatchFilters extends FacetChoice {
   watchable?: boolean
 }
 
-export { competitionKey }
+export { competitionKey, isApprovedChannel }
 
 /** Football clips exist for no other sport, and never stand in for one. */
 export const clipsCover = (sport?: SportId): boolean => !sport || sport === "football"
@@ -162,10 +107,6 @@ export function youtubeId(url: string | null | undefined): string | null {
   return url?.match(/^https?:\/\/(?:www\.|m\.)?(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{11})(?:[?&#/]|$)/)?.[1] ?? null
 }
 
-export function isApprovedChannel(authorUrl: string | null | undefined): boolean {
-  const handle = authorUrl?.match(/youtube\.com\/@([\w.-]+)/i)?.[1]
-  return Boolean(handle && APPROVED_CHANNELS.has(handle.toLowerCase()))
-}
 
 const verified = new Map<string, { video: VerifiedVideo | null; at: number }>()
 
@@ -253,6 +194,8 @@ export interface MatchViewing extends ViewingResult {
   broadcasts: Broadcast[]
   /** Set by the route, from the network and never from a profile preference. */
   viewerCountry?: string | null
+  /** Official live streams from approved YouTube channels, tied to this game. */
+  streams?: PublicStream[]
 }
 
 /** The same check runs when options are listed and again, uncached, when playback starts. */
@@ -264,7 +207,9 @@ export async function viewingFor(matchId: string, country: string | null, fresh 
   const offered = stored ? clipVideos(stored).filter((item) => item.kind !== "live" || streamOpen(stored.dateUTC, event?.status, now.getTime())) : []
   const clipSources = event ? offered.filter((item) => item.kind !== "match").map((item) => clipSource(event, item, now)) : []
   const youtube = event && video ? sourceFor(event, now) : null
-  const result = evaluateViewing([...clipSources, ...(youtube ? [youtube] : [])], { country, platform: "web", entitled: false, now, status: event?.status ?? "unknown" })
+  const streams = event && featureOn("FEATURE_VIDEO") ? await streamsForMatch(matchId, country) : []
+  const streamSources = event ? streams.filter((item) => item.playable).map((item) => sourceFor(event, now, { id: `ytlive-${item.videoId}`, provider: "YouTube live", type: "live" })) : []
+  const result = evaluateViewing([...clipSources, ...streamSources, ...(youtube ? [youtube] : [])], { country, platform: "web", entitled: false, now, status: event?.status ?? "unknown" })
   const days = [0, 1].map((offset) => utcDate(new Date(now.getTime() + offset * DAY_MS)))
   const listings = await Promise.all(days.map((date) => storedBroadcasts(date, event?.sportId)))
   const cleared = new Set(result.options.map((option) => option.sourceId))
@@ -274,6 +219,7 @@ export async function viewingFor(matchId: string, country: string | null, fresh 
     clips: offered.filter((item) => item.kind === "match" || cleared.has(clipSourceId(item))).map(pageVideo),
     clipThumbnail: stored?.thumbnailUrl ?? null,
     broadcasts: listings.flat().filter((broadcast) => broadcast.matchId === matchId),
+    streams,
   }
 }
 
@@ -391,6 +337,18 @@ export async function getWatchFeed(sport?: SportId, now: Date = new Date(), filt
     }))
   })
 
+  // Official streams are tied to a game, so they follow the same sport and filters as the game.
+  const official = featureOn("FEATURE_VIDEO") ? await streamsNow(null).catch(() => []) : []
+  const officialItems: WatchItem<LiveStream>[] = official.flatMap((item) => {
+    const event = byId.get(item.matchId)
+    if (!event) return []
+    return [{
+      value: { id: item.videoId, title: item.title, competition: event.competition.name, matchId: item.matchId, thumbnailUrl: `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`, official: { channel: item.channel, state: item.state, startUTC: item.startUTC } },
+      facets: eventFacets(event),
+      text: [item.title, item.channel, ...eventText(event)],
+    }]
+  })
+  streamItems.unshift(...officialItems)
   const liveItems = events.filter((event) => event.status === "live").map(eventItem)
   const watchable = filters.watchable === true
   const pool: WatchItem<unknown>[] = [...highlightItems, ...clipItems, ...streamItems, ...(watchable ? [] : [...liveItems, ...listingItems])]

@@ -11,18 +11,18 @@ import { cn } from "@/lib/utils"
  * Loads nothing from the video provider until the viewer presses play.
  * Clip thumbnails are frames of the video and can show the score, so spoiler mode hides them.
  */
-export function HighlightPlayer({ matchId, clipId, title, thumbnailUrl, channel, flush, live, autoStart }: { matchId?: string; clipId?: string; title: string; thumbnailUrl?: string | null; channel?: string; flush?: boolean; live?: boolean; autoStart?: boolean }) {
+export function HighlightPlayer({ matchId, clipId, streamId, title, thumbnailUrl, channel, flush, live, autoStart }: { matchId?: string; clipId?: string; streamId?: string; title: string; thumbnailUrl?: string | null; channel?: string; flush?: boolean; live?: boolean; autoStart?: boolean }) {
   const { t } = useLocale()
   const { prefs } = usePreferences()
-  const [state, setState] = useState<"idle" | "checking" | "gone">("idle")
+  const [state, setState] = useState<"idle" | "checking" | "gone" | "region">("idle")
   const [video, setVideo] = useState<{ embedUrl: string; youtubeId?: string } | null>(null)
 
   const play = async () => {
     setState("checking")
-    const query = clipId ? `clip=${encodeURIComponent(clipId)}` : `match=${encodeURIComponent(matchId ?? "")}`
+    const query = streamId ? `stream=${encodeURIComponent(streamId)}` : clipId ? `clip=${encodeURIComponent(clipId)}` : `match=${encodeURIComponent(matchId ?? "")}`
     const response = await authFetch(`/api/watch/play?${query}`).catch(() => null)
-    const body = response?.ok ? ((await response.json().catch(() => null)) as { video: { embedUrl: string; youtubeId?: string } | null } | null) : null
-    if (!body?.video) return setState("gone")
+    const body = response?.ok ? ((await response.json().catch(() => null)) as { video: { embedUrl: string; youtubeId?: string } | null; blocked?: "gone" | "region" | null } | null) : null
+    if (!body?.video) return setState(body?.blocked === "region" ? "region" : "gone")
     setVideo(body.video)
     setState("idle")
   }
@@ -66,11 +66,12 @@ export function HighlightPlayer({ matchId, clipId, title, thumbnailUrl, channel,
           </span>
         </span>
       </button>
-      {(channel || prefs.spoilerMode || state === "gone") && (
+      {(channel || prefs.spoilerMode || state === "gone" || state === "region") && (
         <div className={cn("mt-2", flush && "px-3")}>
           {channel && <p className="truncate text-xs text-ink-2">{t.watch.from.replace("{channel}", channel)}</p>}
           {prefs.spoilerMode && <p className="mt-1 text-xs text-ink-2">{t.watch.spoilerNote}</p>}
-          {state === "gone" && <p role="alert" className="mt-1 text-sm text-bad">{t.watch.gone}</p>}
+          {state === "gone" && <p role="alert" className="mt-1 text-sm text-bad">{streamId ? t.watch.streamEnded : t.watch.gone}</p>}
+          {state === "region" && <p role="alert" className="mt-1 text-sm text-bad">{t.watch.regionBlocked}</p>}
         </div>
       )}
     </div>

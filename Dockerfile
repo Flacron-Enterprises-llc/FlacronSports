@@ -21,5 +21,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 USER nextjs
 EXPOSE 3000
+# The tick job lets go of its lease on SIGTERM, then exits (lib/jobs/tick.ts). With no tick
+# running, Node's default ends the process on SIGTERM as before.
+ENV NEXT_MANUAL_SIG_HANDLE=true
 # ECS sets HOSTNAME to the task address, so Next would not listen on localhost for health checks.
 CMD ["sh", "-c", "HOSTNAME=0.0.0.0 exec node server.js"]

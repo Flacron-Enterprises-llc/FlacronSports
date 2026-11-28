@@ -240,10 +240,16 @@ export async function runTick(now: Date = new Date()) {
     const docs = firestoreDocDb()
     const lease = await takeTickLease(docs, now)
     if (!lease) return await skippedTick(db, now, "lease_held")
+    const release = () => releaseTickLease(docs, lease).catch((error: unknown) => console.error("Tick lease not released", error instanceof Error ? error.message : "unknown"))
+    // A deploy stops this task mid-run. Letting go on the stop signal means the next tick runs
+    // on the new task instead of waiting out the lease; work already claimed is never redone.
+    const onStop = () => void release().finally(() => process.exit(0))
+    process.once("SIGTERM", onStop)
     try {
       return await recorded(db, { trigger: "schedule", job: "tick", actorUid: null }, now, () => tick(db, now))
     } finally {
-      await releaseTickLease(docs, lease).catch((error: unknown) => console.error("Tick lease not released", error instanceof Error ? error.message : "unknown"))
+      process.off("SIGTERM", onStop)
+      await release()
     }
   } finally {
     ticking = false

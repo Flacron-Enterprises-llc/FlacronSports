@@ -1,5 +1,6 @@
 "use client"
 
+import { TIME_ZONE_COOKIE } from "@/lib/local-day"
 import { createContext, useContext, useEffect, useMemo, useState } from "react"
 import { Eye, Star } from "lucide-react"
 import { toast } from "sonner"
@@ -10,17 +11,30 @@ import { useLocale } from "@/lib/use-locale"
 import { cn } from "@/lib/utils"
 
 /** UTC is stored; the visitor's own time zone is only applied in the browser. */
+function cookieZone(): string | null {
+  const value = document.cookie.split("; ").find((item) => item.startsWith(`${TIME_ZONE_COOKIE}=`))?.split("=")[1]
+  return value ? decodeURIComponent(value) : null
+}
+
 export function LocalTime({ iso, mode = "time" }: { iso: string; mode?: "time" | "datetime" | "date" }) {
   const { locale } = useLocale()
-  const { prefs, signedIn } = usePreferences()
+  const { prefs, signedIn, ready } = usePreferences()
   const [text, setText] = useState<string | null>(null)
 
   useEffect(() => {
     const options: Intl.DateTimeFormatOptions =
       mode === "time" ? { hour: "2-digit", minute: "2-digit" } : mode === "date" ? { dateStyle: "medium" } : { dateStyle: "medium", timeStyle: "short" }
-    if (signedIn && prefs.timeZone !== "UTC") options.timeZone = prefs.timeZone
-    setText(new Intl.DateTimeFormat(locale, options).format(new Date(iso)))
-  }, [iso, locale, mode, prefs.timeZone, signedIn])
+    // Until preferences load, the zone cookie already holds the member's zone, so times do not
+    // first show in the browser's zone and then jump.
+    const zone = ready === false ? cookieZone() : signedIn && prefs.timeZone !== "UTC" ? prefs.timeZone : null
+    if (zone) options.timeZone = zone
+    try {
+      setText(new Intl.DateTimeFormat(locale, options).format(new Date(iso)))
+    } catch {
+      delete options.timeZone
+      setText(new Intl.DateTimeFormat(locale, options).format(new Date(iso)))
+    }
+  }, [iso, locale, mode, prefs.timeZone, signedIn, ready])
 
   return <time dateTime={iso} className="tabular">{text ?? iso.slice(11, 16) + " UTC"}</time>
 }

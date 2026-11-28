@@ -1056,7 +1056,10 @@ export async function getTeamFixtures(name: string, sport?: SportId): Promise<Te
 
   const { id, sportId } = team
   const [next, last] = await Promise.allSettled([
-    fetchJson<{ events: RawEvent[] | null }>(`eventsnext.php?id=${id}`),
+    // The second version lists the same games, so one failed call does not empty "Upcoming".
+    fetchJson<{ events: RawEvent[] | null }>(`eventsnext.php?id=${id}`).catch(() =>
+      fetchJson<{ schedule?: RawEvent[] | null }>(`${V2_PATH}schedule/next/team/${id}`).then(({ schedule }) => ({ events: schedule ?? null })),
+    ),
     // Ten games where the first version's list stops at five.
     fetchJson<{ schedule?: RawEvent[] | null }>(`${V2_PATH}schedule/previous/team/${id}`).then(({ schedule }) => ({ results: schedule })),
   ])

@@ -18,6 +18,17 @@ export function middleware(request: NextRequest) {
     return NextResponse.redirect(`https://${canonical}${pathname}${search}`, 308)
   }
 
+  // The live centre is the Live tab of Scores. Done here, because a page-level redirect under a
+  // loading boundary reaches the browser inside a 200 stream that the app shell does not follow.
+  const live = pathname.match(/^(\/fr)?\/app\/live\/?$/)
+  if (live) {
+    const target = new URL(`${live[1] ?? ""}/app/scores`, request.url)
+    target.searchParams.set("status", "live")
+    const sport = request.nextUrl.searchParams.get("sport")
+    if (sport && /^[a-z-]{2,20}$/.test(sport)) target.searchParams.set("sport", sport)
+    return NextResponse.redirect(target, 307)
+  }
+
   if (pathname === "/fr" || pathname.startsWith("/fr/")) {
     const response = NextResponse.next()
     response.headers.set("Link", alternates(request, pathname.slice(3) || "/", "fr"))

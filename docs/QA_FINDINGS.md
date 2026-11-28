@@ -109,3 +109,21 @@ Data check, 2026-11-28: of 1,448 games, none was marked live more than 4 hours a
 ### QA-15 Medium: test that started failing by date. Fixed
 
 - `tests/community.test.ts` "waits for a confirmed result" used a fixed 2026-11-05 fixture with the real clock, so from about 2026-11-13 the 7-day void rule applied and the test failed. The clock is now held at the fixture's week for that test.
+
+## Second pass, 2026-11-29
+
+| ID | Finding | State |
+|---|---|---|
+| QA-09 | Search waited about 10 s on provider lookups | Fixed in `f3a2917`: answers cached 10 minutes, lookups cut off at 4 s with the partial note |
+| QA-11 | "Unknown" venue shown | Fixed in `146f4f7` (`placeName`) |
+| QA-13 | Billing status fetched again by the tour on every page | Fixed in `f3a2917` |
+| QA-16 | `/app/live` showed an empty page after the first deploy: the page redirect arrived inside a 200 stream | Fixed in `f60df51` (middleware 307) |
+| QA-17 | After the first deploy My Teams was still 1.49 MB: the follows were read from the wrong shape, so the full-day fallback ran | Fixed in `56d66c3`, with tests |
+| QA-02 retest | `fs_tz` cookie present for the staff account on the live site | Pass |
+| QA-01 retest | Job log: CricketData 3 pages, complete | Pass |
+
+### Responsive check of public pages
+
+Playwright with Chrome at 360×800, 390×844, 820×1180 and 1440×900 on 13 public pages, English and French: no page scrolls sideways, no broken images, no console errors. Inline text links in paragraphs and the footer are under 24 px tall, which WCAG allows for inline links. Screenshots are in the QA scratch folder, not the repository.
+
+Member pages could not be checked at these sizes: the owner's Chrome window does not resize, and the separate test window needs the owner to sign in once.

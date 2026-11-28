@@ -40,7 +40,7 @@ Sports listed in the brief with no source at all: badminton, table tennis. They 
 | | ScoreBat | YouTube (through the feed's links) | TV listings |
 |---|---|---|---|
 | Gives | Football goal clips and highlights, tied to games | Official highlights from approved channels | Which broadcaster shows a game, by country |
-| Plan | Starter, 5,000 credits a month (token live 2026-11-06) | No API key; embedded player only | Part of TheSportsDB |
+| Plan | Starter, 5,000 credits a month (token live 2026-11-06) | YouTube Data API v3, free 10,000 units a day; key `flacron-sport/production/youtube` (2026-11-29). Used for live stream discovery; highlights still use the free oEmbed check | Part of TheSportsDB |
 | Refresh | Every 2 hours, about 1,800 credits a month | With the event | With the event |
 | Embedding | ScoreBat's own embed | YouTube's own player, only for channels on the approved list | No video; names only |
 | Cost | Spec lists $69 a month; our invoice unconfirmed | $0 | Included |

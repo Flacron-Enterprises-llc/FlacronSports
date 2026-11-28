@@ -48,3 +48,38 @@ Branch `audit/p0-remediation`, on top of `57a1fe1`. **Not committed or deployed 
 - Mobile and tablet pass in a real browser or device.
 - ESLint setup.
 - Owner: CricketData plan, embed terms, channel list review, key rotation.
+
+## 2026-11-29 (second pass): official live streams, deploys and more fixes
+
+Owner asked for the rest of the plan, streaming included, using the existing keys (no rotation yet).
+
+### Deployed
+
+| Commit | Change |
+|---|---|
+| `7aa75d5` | First pass above (cricket pages, time zone, dashboard size, Watch duplicates, season guard) |
+| `146f4f7` | Official live streams from approved YouTube channels; placeholder venues dropped |
+| `f3a2917` | Search no longer waits on slow provider lookups; tour stops re-asking billing |
+| `56d66c3` | Dashboard and My Teams read the member's follows correctly (the first pass fell back to the whole day) |
+| `f60df51` | `/app/live` redirects in middleware with a real 307 |
+
+Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeSecretArn` parameter, `ImageTag` set to the running image, `DesiredCount=1`. Only the task definition, service and scaling references changed.
+
+### Live streams (streaming plan, option B)
+
+- YouTube Data API v3 enabled on the `flacronsport` Google Cloud project. A key restricted to that API is in Secrets Manager as `flacron-sport/production/youtube` and reaches ECS as `YOUTUBE_API_KEY`.
+- `lib/video/youtube-live.ts`: rules. `lib/video/live-streams.ts`: storage, match page and Watch access, play check. `lib/video/channels.ts`: the approved channel list, now shared.
+- The 15-minute job reads half the approved channels each run (each about every 30 minutes) and keeps streams that are live or scheduled. About 5,000 of 10,000 free quota units a day.
+- Shown by rule only when: the channel id is approved, embedding is allowed, the video is public and live or scheduled, the title names both sides of one game, and the stream starts between 2 hours before and 90 minutes after kick-off. Anything else waits in Admin → Live streams, where staff can tie a stream to a game or reject one (audited).
+- Match page: "Official live stream" player above the tabs, muted start, channel named, YouTube region rules applied before play. Watch: official streams lead the Live section.
+
+### Verified live
+
+- CricketData sweep: `pages: 3, complete: true, matches: 68` in the job log.
+- `fs_tz` cookie set for a paying member.
+
+### Still open
+
+- Member pages on mobile and tablet: needs the owner to sign in once in the test browser window (`docs/QA_FINDINGS.md`).
+- QA-08 (Statistics tab before data is known), QA-10 (soft 404), QA-12 (time flicker).
+- "Watch on official broadcaster" links: TV listings give channel names only, not watch pages; a verified list per competition and country is needed from the owner.

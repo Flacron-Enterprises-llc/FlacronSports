@@ -1,0 +1,50 @@
+# Implementation log
+
+## 2026-11-29: audit and P0 fixes
+
+Branch `audit/p0-remediation`, on top of `57a1fe1`. **Not committed or deployed yet.** Findings referred to by ID are in `docs/QA_FINDINGS.md`.
+
+### Changes
+
+| Finding | Files | Change |
+|---|---|---|
+| QA-01 | `lib/sports/cricketdata.ts`, `lib/sports/service.ts` | CricketData is read page by page (25 rows, at most 4 pages) in one job run. `runsPerDay` fits the runs into the daily allowance, the source's `hitsToday` stops a sweep at the reserve, and the run result reports `pages` and `complete` |
+| QA-02 | `components/dashboard/app-shell.tsx` | `TimeZoneCookie` moved from the no-plan frame to `AppShell`, so every signed-in member sends their zone |
+| QA-03, QA-04 | `lib/sports/local-feed.ts` (new), `app/[locale]/app/page.tsx`, `app/[locale]/app/my-teams/page.tsx`, `components/dashboard/dashboard-home.tsx` | Dashboard and My Teams build the member's local day, send only the games they draw as slim cards, and get day counts and trending from the server |
+| QA-04 | `app/[locale]/app/scores/page.tsx` | Uses the same `localDayFeed` instead of its own copy of the logic |
+| QA-05 | `lib/video/facets.ts` | Competition keys treat "League" and "1." alike; the filter keeps the fixtures' spelling |
+| QA-06 | `app/[locale]/app/live/page.tsx` (new) | `/app/live` redirects to the Live tab of Scores |
+| QA-07 | `lib/sports/adapters/shared.ts`, `lib/sports/adapters/cricket.ts` | `plausibleSeason` drops a season years away from the game |
+| QA-15 | `tests/community.test.ts` | Clock held at the fixture's week in one date-dependent test |
+| Docs | `docs/*.md`, `README.md`, `.env.example` | Audit, QA findings, provider matrix, architecture, streaming policy, this log; README setup and docs index; missing env names (`API_ORIGIN`, `BACKEND_ONLY`, `ANTHROPIC_API_KEY`, `ASSISTANT_MODEL`, `COMMUNITY_ENABLED`, `JOBS_ENABLED`) |
+
+### Tests added
+
+- `tests/cricketdata.test.ts`: page count from row count, runs per day, a three-page sweep at offsets 0, 25 and 50 with the key kept out of the result, a sweep stopped at the reserve, and `plausibleSeason`.
+- `tests/video-clips.test.ts`: three competition-key assertions.
+
+### Checks run
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | Pass |
+| `npx vitest run` | 1,960 of 1,960 pass (58 files). Before the QA-15 fix one test failed, with or without these changes |
+| `npx next lint` | Not run: ESLint is not configured in this project (`next lint` opens its setup prompt) |
+| `npx next build` | Pass (105 pages; compile, types and static generation clean) |
+| Chrome, live site | Desktop only, before these fixes. Mobile and tablet not tested (`docs/QA_FINDINGS.md`) |
+
+### After deploy, check live
+
+1. `fs_tz` cookie appears for a paying member; Scores "Today" matches the member's date after midnight in UTC+5.
+2. `/app` HTML size well under the 1.58 MB seen before.
+3. The job run result for cricket shows `pages: 3, complete: true`, and the NZ v India Test (or the current Test) shows its state of play.
+4. CricketData `hitsToday` stays under 95 for the day.
+5. `/app/live` lands on the Live tab.
+
+### Remaining
+
+- QA-08 empty Statistics tab, QA-09 slow search, QA-10 soft 404, QA-11 "Unknown" venue, QA-12 zone flicker, QA-13 repeated requests.
+- Admin-managed video channel registry and stream records (`docs/STREAMING_POLICY.md`).
+- Mobile and tablet pass in a real browser or device.
+- ESLint setup.
+- Owner: CricketData plan, embed terms, channel list review, key rotation.

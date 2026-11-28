@@ -11,7 +11,8 @@ import { EventCard, FeedNotice } from "@/components/sports/event-card"
 import { LiveRefresh, LocalTime } from "@/components/sports/parts"
 import { favoriteTotal, setupChecklist, type HomeSection } from "@/lib/me/preferences-defaults"
 import { followPriority, isFollowed } from "@/lib/sports/following"
-import { resolveHomeFeed, trendingCompetitions } from "@/lib/sports/home-feed"
+import { resolveHomeFeed, trendingCompetitions, type TrendingCompetition } from "@/lib/sports/home-feed"
+import type { DayTotals } from "@/lib/sports/local-feed"
 import { readStored, SPOILER_DECIDED_KEY, writeStored } from "@/lib/storage-consent"
 import type { Dictionary } from "@/lib/i18n"
 import type { EventFeed, SportEvent } from "@/lib/sports/types"
@@ -142,10 +143,9 @@ function Reports({ reports }: { reports: ReportTeaser[] }) {
   )
 }
 
-function Trending({ feed }: { feed: EventFeed }) {
+function Trending({ items }: { items: TrendingCompetition[] }) {
   const { t, href } = useLocale()
   const copy = t.discover
-  const items = trendingCompetitions(feed.events)
   if (items.length === 0) return null
   return (
     <Panel flush className="h-full" title={copy.trending} description={copy.trendingHelp} icon={<TrendingUp aria-hidden />}>
@@ -195,7 +195,8 @@ function Greeting({ children }: { children: React.ReactNode }) {
   )
 }
 
-export function DashboardHome({ feed, reports }: { feed: EventFeed; reports: ReportTeaser[] }) {
+/** `totals` comes from the whole day; `feed` may hold only the games this page draws. */
+export function DashboardHome({ feed, totals, reports }: { feed: EventFeed; totals?: DayTotals; reports: ReportTeaser[] }) {
   const { t, href } = useLocale()
   const { prefs } = usePreferences()
   const { balance } = useAccount()
@@ -214,7 +215,9 @@ export function DashboardHome({ feed, reports }: { feed: EventFeed; reports: Rep
   // Every sport gets a turn, or football's many fixtures would fill each six-card section.
   const others = interleave(feed.events.filter((event) => !mine.includes(event)).sort(byImportance), (event) => event.sportId)
   const live = others.filter((event) => event.status === "live").slice(0, 6)
-  const liveTotal = feed.events.filter((event) => event.status === "live").length
+  const liveTotal = totals?.live ?? feed.events.filter((event) => event.status === "live").length
+  const fixtures = totals?.fixtures ?? feed.events.length
+  const trendingItems = totals?.trending ?? trendingCompetitions(feed.events)
   const upcoming = others
     .filter((event) => event.status === "scheduled")
     .slice(0, 6)
@@ -222,7 +225,7 @@ export function DashboardHome({ feed, reports }: { feed: EventFeed; reports: Rep
   const followed = favoriteTotal(prefs)
   const home = resolveHomeFeed(prefs.homeFeed)
 
-  const trending = trendingCompetitions(feed.events).length > 0
+  const trending = trendingItems.length > 0
   const filled: Record<HomeSection, boolean> = {
     favorites: true,
     live: live.length > 0,
@@ -256,7 +259,7 @@ export function DashboardHome({ feed, reports }: { feed: EventFeed; reports: Rep
     upcoming: <Section title={t.dash.upcoming} events={upcoming} t={t} href={href} all="/app/scores?status=upcoming" wide={wide} />,
     results: <Section title={t.dash.results} events={results} t={t} href={href} all="/app/scores?status=finished" wide={wide} />,
     highlights: <HighlightsSection />,
-    trending: <Trending feed={feed} />,
+    trending: <Trending items={trendingItems} />,
     news: <Reports reports={reports} />,
   })[section]
 
@@ -267,7 +270,7 @@ export function DashboardHome({ feed, reports }: { feed: EventFeed; reports: Rep
         <Greeting>
           <div className="grid grid-cols-2 gap-1 sm:grid-cols-4 xl:w-[35rem]">
             <StatTile band label={t.dash.liveNow} value={known ? liveTotal : null} icon={<Radio aria-hidden />} tone="live" href={href("/app/scores?status=live")} />
-            <StatTile band label={t.ui.statFixtures} value={known ? feed.events.length : null} icon={<CalendarDays aria-hidden />} href={href("/app/scores")} />
+            <StatTile band label={t.ui.statFixtures} value={known ? fixtures : null} icon={<CalendarDays aria-hidden />} href={href("/app/scores")} />
             <StatTile band label={t.ui.statTeams} value={followed} icon={<Star aria-hidden />} href={href("/app/my-teams")} />
             <StatTile band label={t.ui.statRequests} value={balance ? balance.remaining : null} icon={<MessageCircleQuestion aria-hidden />} href={href("/app/assistant")} />
           </div>
@@ -285,7 +288,7 @@ export function DashboardHome({ feed, reports }: { feed: EventFeed; reports: Rep
             {block.map((section) => <div key={section} className="min-w-0 space-y-4 empty:hidden">{render(section, block.length === 1)}</div>)}
           </div>
         ))}
-        {feed.events.length === 0 && known && <EmptyState compact icon={<Trophy aria-hidden />} title={t.dash.nothing} action={{ href: href("/app/scores"), label: t.myTeams.browse }} />}
+        {fixtures === 0 && known && <EmptyState compact icon={<Trophy aria-hidden />} title={t.dash.nothing} action={{ href: href("/app/scores"), label: t.myTeams.browse }} />}
         <FeedNotice feed={feed} t={t} />
         <p className="flex items-start gap-1.5 text-xs leading-5 text-ink-2"><Newspaper aria-hidden className="mt-0.5 size-3.5 shrink-0" />{t.reports.labelHelp}</p>
       </div>

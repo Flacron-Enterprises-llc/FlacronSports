@@ -81,3 +81,17 @@ export function addsUp(segments: ScoreSegment[], { homeScore, awayScore }: Sides
 }
 
 export const checked = (segments: ScoreSegment[], sides: Sides): ScoreBreakdown | null => (addsUp(segments, sides) ? { segments } : null)
+
+/**
+ * The feed's season, unless it cannot be the season of a game on `date`. A 2026 Test was
+ * seen filed under "2017-2018" (ICC World Test Championship, 2026-11-28), and showing that
+ * would state a wrong fact. A season with no year in it is kept as written.
+ */
+export function plausibleSeason(season: string | null | undefined, date: string | null | undefined): string | null {
+  const text = season?.trim()
+  if (!text) return null
+  const year = Number(date?.slice(0, 4))
+  const years = (text.match(/\b(19|20)\d{2}\b/g) ?? []).map(Number)
+  if (!Number.isFinite(year) || year < 1900 || years.length === 0) return text
+  return years.some((value) => Math.abs(value - year) <= 1) ? text : null
+}

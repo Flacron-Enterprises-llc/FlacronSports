@@ -52,8 +52,14 @@ export function competitionKey(name: string): string {
   const stage = rest?.split(",")[0].trim()
   const cup = CLIP_CUPS.has(prefix) ? prefix : prefix === "europe" && stage && CLIP_CUPS.has(stage) ? stage : null
   const text = rest === undefined ? prefix : cup ? `uefa ${cup}` : `${CLIP_COUNTRIES[prefix] ?? prefix} ${rest}`
-  return text.replace(/\s+/g, "")
+  // "ENGLAND: Championship" is "English League Championship", "CYPRUS: 1. Division" is "Cypriot First Division".
+  return text
+    .replace(/\b([1-4])\.\s*/g, (_, digit: string) => `${ORDINALS[Number(digit)]} `)
+    .replace(/\bleague\b/g, " ")
+    .replace(/\s+/g, "")
 }
+
+const ORDINALS = ["", "first", "second", "third", "fourth"]
 
 const valueKey = (key: FacetKey, value: string) => (key === "competition" ? competitionKey(value) : fold(value))
 
@@ -79,7 +85,13 @@ export function buildFacets<T>(keys: FacetKey[], items: WatchItem<T>[], choice: 
     const names = new Map<string, string>()
     for (const item of searched) {
       if (!chosen(item, choice, key)) continue
-      for (const value of item.facets[key] ?? []) if (value.trim()) names.set(valueKey(key, value), value)
+      for (const value of item.facets[key] ?? []) {
+        if (!value.trim()) continue
+        const id = valueKey(key, value)
+        // Two spellings of one competition show once, by the fixtures' name rather than "COUNTRY: name".
+        const held = names.get(id)
+        if (!held || (held.includes(":") && !value.includes(":"))) names.set(id, value)
+      }
     }
     return names.size > 0 ? [{ key, options: [...names.values()].sort((a, b) => a.localeCompare(b)) }] : []
   })

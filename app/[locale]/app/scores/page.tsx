@@ -10,10 +10,11 @@ import { CompetitionGroupSection } from "@/components/sports/competition-group"
 import { FavoritesFilter } from "@/components/sports/favorites-filter"
 import { FilterSelect } from "@/components/sports/filter-select"
 import { LiveRefresh } from "@/components/sports/parts"
-import { localDate, onLocalDay, TIME_ZONE_COOKIE, utcDatesFor, validZone } from "@/lib/local-day"
+import { localDate, TIME_ZONE_COOKIE, validZone } from "@/lib/local-day"
+import { localDayFeed } from "@/lib/sports/local-feed"
 import { pageContext, titled } from "@/lib/page-context"
 import { isAfricanEvent } from "@/lib/sports/africa"
-import { enabledSports, getEvents, utcDate } from "@/lib/sports/service"
+import { enabledSports, utcDate } from "@/lib/sports/service"
 import { groupByCompetition, pageOfGroups } from "@/lib/sports/priority"
 import { competitionOptions, filterScores, kindOptions, parseFollowFilter } from "@/lib/sports/score-filters"
 import type { EventStatus, SportId } from "@/lib/sports/types"
@@ -48,20 +49,8 @@ export default async function ScoresPage({ params, searchParams }: Props) {
   const tab = TABS.find(([key]) => key === search.status) ?? TABS[0]
   const q = (search.q ?? "").trim().slice(0, 80)
 
-  const days = utcDatesFor(date, zone)
-  const feeds = await Promise.all(days.map(async (day) => ({ day, feed: await getEvents({ date: day, sport }) })))
-  if (feeds.some((item) => item.feed.state === "withheld")) return <MemberDataPending />
-  const own = feeds.find((item) => item.day === date)?.feed ?? feeds[0].feed
-  const seen = new Set<string>()
-  const worst = feeds.find((item) => item.feed.state === "unavailable") ?? feeds.find((item) => item.feed.state === "stale")
-  const feed = {
-    ...own,
-    state: worst?.feed.state ?? own.state,
-    events: feeds
-      .flatMap(({ day, feed: part }) => part.events.filter((event) => onLocalDay(event, date, zone, day)))
-      .filter((event) => !seen.has(event.id) && seen.add(event.id))
-      .sort((a, b) => (a.scheduledStartUTC ?? "").localeCompare(b.scheduledStartUTC ?? "")),
-  }
+  const feed = await localDayFeed({ date, zone, sport })
+  if (feed.state === "withheld") return <MemberDataPending />
   // Built from the whole day, so choosing one competition leaves the others in the list.
   const competitions = competitionOptions(feed.events)
   const competition = competitions.find((option) => option.key === search.competition)?.key

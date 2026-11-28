@@ -94,6 +94,9 @@ describe("names across the two feeds", () => {
     expect(competitionKey("EUROPE: Champions League, League Stage")).toBe(competitionKey("UEFA Champions League"))
     expect(competitionKey("EUROPE: Conference League, League Stage")).toBe(competitionKey("UEFA Conference League"))
     expect(competitionKey("TURKIYE: Super Lig")).toBe(competitionKey("Turkish Super Lig"))
+    expect(competitionKey("ENGLAND: Championship")).toBe(competitionKey("English League Championship"))
+    expect(competitionKey("CYPRUS: 1. Division")).toBe(competitionKey("Cypriot First Division"))
+    expect(competitionKey("ENGLAND: Premier League")).not.toBe(competitionKey("English League Championship"))
   })
 })
 

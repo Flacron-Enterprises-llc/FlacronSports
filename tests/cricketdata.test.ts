@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 vi.mock("@/lib/firebase-admin", () => ({ getAdminAuth: () => null, getAdminDb: () => null }))
 
 import { cricketDataEvent, inningsSide, mergeCricketData, readCricketDataMatch, sameSides, teamKey, usableMatches, type CricketDataMatch, type RawCricketMatch } from "@/lib/sports/adapters/cricketdata"
-import { afterAnswer, budgetDecision, dailyHits, fetchCurrentMatches, keepMatches, type CricketBudget } from "@/lib/sports/cricketdata"
+import { afterAnswer, budgetDecision, dailyHits, fetchCurrentMatches, keepMatches, pagesFor, runsPerDay, type CricketBudget } from "@/lib/sports/cricketdata"
 import { clearFeedCache, getEvent, getEvents, refreshCricketData } from "@/lib/sports/service"
 import type { EventScore, Innings, SportEvent } from "@/lib/sports/types"
 
@@ -352,5 +352,80 @@ describe("the scheduled refresh", () => {
     const refused = await fetchCurrentMatches(KEY, async () => new Response(JSON.stringify({ apikey: KEY, status: "failure", reason: "hits today exceeded hits limit" }), { status: 200 }))
     expect(refused).toMatchObject({ ok: false, limitReached: true, matches: [] })
     expect(JSON.stringify(refused)).not.toContain(KEY)
+  })
+})
+
+// On 2026-11-28 the current list held 68 rows over three pages, and the first page alone
+// missed a live Test, a four-day round and two finished T20 league games.
+describe("second cricket source: every page of the current list", () => {
+  const KEY = "test-cricket-key-0000"
+  const DAY = Date.parse("2026-11-28T12:00:00Z")
+  const page = (offset: number, hitsToday: number, totalRows = 60) => {
+    const rows = RAW.slice(0, 20).map((match, index) => ({ ...match, id: `${match.id}-p${offset}-${index}` }))
+    return new Response(JSON.stringify({ apikey: KEY, status: "success", info: { hitsToday, hitsLimit: 100, totalRows, offsetRows: offset }, data: rows }), { status: 200 })
+  }
+
+  beforeEach(() => {
+    clearFeedCache()
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(DAY)
+    vi.stubEnv("CRICKETDATA_API_KEY", KEY)
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify({ events: [] }), { status: 200 }))
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it("works out the pages from the row count, with a ceiling", () => {
+    expect(pagesFor(undefined)).toBe(1)
+    expect(pagesFor(25)).toBe(1)
+    expect(pagesFor(68)).toBe(3)
+    expect(pagesFor(10_000)).toBe(4)
+  })
+
+  it("fits fewer runs into a day when each run needs more pages", () => {
+    expect(runsPerDay(80, undefined)).toBe(80)
+    expect(runsPerDay(80, 3)).toBe(26)
+    expect(runsPerDay(80, 50)).toBe(20)
+    expect(runsPerDay(2, 4)).toBe(1)
+  })
+
+  it("reads every page in one run and keeps the key out of the request log", async () => {
+    const offsets: string[] = []
+    const fetcher = vi.fn(async (url: string | URL | Request) => {
+      const offset = Number(new URL(String(url)).searchParams.get("offset"))
+      offsets.push(String(offset))
+      return page(offset, 10 + offsets.length)
+    })
+    const result = await refreshCricketData(new Date(DAY), fetcher as typeof fetch)
+    expect(offsets).toEqual(["0", "25", "50"])
+    expect(result).toMatchObject({ matches: 60, pages: 3, complete: true, hitsToday: 13 })
+    expect(JSON.stringify(result)).not.toContain(KEY)
+  })
+
+  it("stops the sweep once the source's own count reaches the reserve", async () => {
+    let calls = 0
+    const fetcher = vi.fn(async (url: string | URL | Request) => {
+      calls++
+      return page(Number(new URL(String(url)).searchParams.get("offset")), 95)
+    })
+    const result = await refreshCricketData(new Date(DAY + 86_400_000), fetcher as typeof fetch)
+    expect(calls).toBe(1)
+    expect(result).toMatchObject({ pages: 3, complete: false, stopped: true })
+  })
+})
+
+describe("a season the game cannot belong to", () => {
+  it("leaves out a season years away from the game, and keeps the rest", async () => {
+    const { plausibleSeason } = await import("@/lib/sports/adapters/shared")
+    expect(plausibleSeason("2017-2018", "2026-11-26")).toBeNull()
+    expect(plausibleSeason("2025-2027", "2026-11-26")).toBe("2025-2027")
+    expect(plausibleSeason("2026", "2026-11-26")).toBe("2026")
+    expect(plausibleSeason("2026-27", "2026-11-26")).toBe("2026-27")
+    expect(plausibleSeason("Summer", "2026-11-26")).toBe("Summer")
+    expect(plausibleSeason("2017-2018", null)).toBe("2017-2018")
+    expect(plausibleSeason("  ", "2026-11-26")).toBeNull()
   })
 })

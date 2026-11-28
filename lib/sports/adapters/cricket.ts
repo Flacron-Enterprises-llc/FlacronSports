@@ -5,6 +5,7 @@
 
 import type { RawEvent } from "../thesportsdb"
 import type { CricketDetails, CricketFormat, CricketOutcome, CricketStage, EventScore, EventStatus, Innings, SportEvent } from "../types"
+import { plausibleSeason } from "./shared"
 
 type InningsScore = Extract<EventScore, { kind: "innings" }>
 
@@ -220,7 +221,7 @@ function detailsOf(raw: RawEvent, format: CricketFormat | null, reading: Cricket
     stage: stageOf(raw),
     matchLabel: text.match(/\b(\d{1,2}(?:st|nd|rd|th)) (Test|ODI|T20I)\b/)?.slice(1, 3).join(" ") ?? null,
     round: Number.isInteger(round) && round > 0 && round <= ROUND_LIMIT ? round : null,
-    season: raw.strSeason?.trim() || null,
+    season: plausibleSeason(raw.strSeason, raw.dateEvent ?? raw.strTimestamp),
     group: raw.strGroup?.trim() || null,
     phase: ofText(raw.strDescriptionEN ?? "", /^\s*(Phase \d+\b[^\r\n]*)/im),
     umpires: ofText(raw.strDescriptionEN ?? "", /^\s*Umpires?:\s*([^\r\n]+)/im),

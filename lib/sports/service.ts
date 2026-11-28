@@ -6,7 +6,7 @@ import { memberFetch, MemberAccessRequired } from "@/lib/member-fetch"
 import { countMetric } from "@/lib/ops/metrics"
 import { cricketFormat, multiDayLength } from "./adapters/cricket"
 import { CRICKET_DATA_PREFIX, cricketDataEvent, fillFromCricketData, matchFor, mergeCricketData, readCricketDataMatch, usableMatches, type RawCricketMatch } from "./adapters/cricketdata"
-import { afterAnswer, budgetDecision, dailyHits, fetchCurrentMatches, keepMatches, type CricketBudget } from "./cricketdata"
+import { afterAnswer, budgetDecision, dailyHits, fetchCurrentMatches, keepMatches, PAGE_ROWS, pagesFor, runsPerDay, type CricketBudget } from "./cricketdata"
 import { footballHalves, legAggregate, mayHaveLegs } from "./adapters/football"
 import { hockeyCardTimeline, hockeyPeriods, hockeyTimelineShort } from "./adapters/ice-hockey"
 import { Breaker, CircuitOpenError, type BreakerStatus } from "./breaker"
@@ -290,12 +290,15 @@ async function storedCricketData(): Promise<CricketDataStore | null> {
   return data
 }
 
-/** Called by the scheduled job only. At most one call a run, inside the day's allowance. */
+/**
+ * Called by the scheduled job only. One run sweeps every page of the current list, and the
+ * day's runs shrink to fit the pages a sweep needs, so the daily allowance still holds.
+ */
 export async function refreshCricketData(now: Date = new Date(), fetcher: typeof fetch = fetch): Promise<Record<string, unknown>> {
   const key = process.env.CRICKETDATA_API_KEY?.trim()
   if (!key) return { skipped: "not_configured" }
   const saved = ((await readSnapshot(CRICKET_BUDGET_PATH))?.data ?? memory.get(CRICKET_BUDGET_PATH)?.data) as CricketBudget | undefined
-  const decision = budgetDecision(saved, now, dailyHits())
+  const decision = budgetDecision(saved, now, runsPerDay(dailyHits(), saved?.pages))
   if (!decision.call) return { skipped: decision.reason }
   const saveBudget = async (budget: CricketBudget) => {
     remember(CRICKET_BUDGET_PATH, budget, now.getTime())
@@ -304,19 +307,39 @@ export async function refreshCricketData(now: Date = new Date(), fetcher: typeof
   // Counted before the call, so a call that dies half way is still counted and never retried at once.
   let budget: CricketBudget = { ...decision.budget, used: decision.budget.used + 1, lastAt: now.getTime() }
   await saveBudget(budget)
-  const answer = await fetchCurrentMatches(key, fetcher)
-  budget = afterAnswer(budget, answer.info, answer.limitReached)
+  const first = await fetchCurrentMatches(key, fetcher)
+  budget = afterAnswer(budget, first.info, first.limitReached)
   await saveBudget(budget)
-  if (!answer.ok) return { refused: true, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit }
+  if (!first.ok) return { refused: true, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit }
+  const pages = pagesFor(first.info?.totalRows)
+  const answer = { matches: [...first.matches] }
+  let complete = true
+  for (let page = 1; page < pages; page++) {
+    // The source's own count stops the sweep before the reserve is touched.
+    if (budget.stopped) {
+      complete = false
+      break
+    }
+    const next = await fetchCurrentMatches(key, fetcher, page * PAGE_ROWS).catch(() => null)
+    budget = afterAnswer(budget, next?.info, next?.limitReached ?? false)
+    if (!next?.ok) {
+      complete = false
+      break
+    }
+    answer.matches.push(...next.matches.filter((match) => !answer.matches.some((seen) => seen.id === match.id)))
+  }
+  budget = { ...budget, pages }
+  await saveBudget(budget)
   const previous = (await storedCricketData())?.matches ?? []
   const finished = (raw: RawCricketMatch) => {
     const status = readCricketDataMatch(raw)?.status
     return status === "finished" || status === "abandoned"
   }
+  // A sweep cut short drops unfinished games on unread pages: their last state is no longer known.
   const data: CricketDataStore = { matches: keepMatches(previous, answer.matches, now, finished), at: now.getTime() }
   remember(CRICKET_DATA_PATH, data, now.getTime())
   await writeSnapshot(CRICKET_DATA_PATH, { matches: data.matches }, data.at)
-  return { matches: answer.matches.length, stored: data.matches.length, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit, stopped: budget.stopped }
+  return { matches: answer.matches.length, pages, complete, stored: data.matches.length, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit, stopped: budget.stopped }
 }
 
 async function firstSourceEvents(sport: SportDefinition, date: string, refresh = false, storedOnly = false): Promise<{ events: SportEvent[]; stale: boolean }> {

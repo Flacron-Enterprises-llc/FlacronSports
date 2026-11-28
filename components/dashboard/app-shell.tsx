@@ -392,7 +392,6 @@ function PlanFrame({ path, children }: { path: string; children: React.ReactNode
     <div className="flex min-h-dvh flex-col bg-bg">
       <NavProgress />
       <RevealObserver />
-      <TimeZoneCookie />
       <header className="border-b border-line bg-surface print:hidden">
         <div className="mx-auto flex min-h-16 w-full max-w-7xl flex-wrap items-center justify-between gap-2 px-4 sm:px-6">
           <Logo href={href("/")} />
@@ -477,6 +476,8 @@ export function AppShell({ children, community }: { children: React.ReactNode; c
   return (
     <AccountProvider user={user} community={community}>
       <GrowthEnginePlan />
+      {/* Every signed-in frame, paying or not, so server pages read the member's own day. */}
+      <TimeZoneCookie />
       {showBoot && <BootLoader status={t.dash.loading} leaving={workspaceReady} />}
       <Frame path={path}>{children}</Frame>
     </AccountProvider>

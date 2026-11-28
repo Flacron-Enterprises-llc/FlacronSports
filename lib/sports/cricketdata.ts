@@ -22,6 +22,24 @@ export interface CricketBudget {
   hitsToday: number | null
   hitsLimit: number | null
   stopped: boolean
+  /** Pages the last full sweep took. A run costs this many calls, so fewer runs fit in a day. */
+  pages?: number
+}
+
+/** The list comes 25 rows a page; on 2026-11-28 it held 68 rows, so one page missed live Tests. */
+export const PAGE_ROWS = 25
+/** A ceiling on one sweep, so a list that grows without bound cannot spend the day at once. */
+export const MAX_PAGES = 4
+
+/** Runs that fit in a day when each one costs the pages the last sweep needed. */
+export function runsPerDay(daily: number, pages: number | undefined): number {
+  return Math.max(1, Math.floor(daily / Math.min(MAX_PAGES, Math.max(1, pages ?? 1))))
+}
+
+/** Pages still to ask for after the first, from the row count the source reported. */
+export function pagesFor(totalRows: number | undefined): number {
+  if (typeof totalRows !== "number" || !Number.isFinite(totalRows) || totalRows <= PAGE_ROWS) return 1
+  return Math.min(MAX_PAGES, Math.ceil(totalRows / PAGE_ROWS))
 }
 
 export function dailyHits(value: string | undefined = process.env.CRICKETDATA_DAILY_HITS): number {
@@ -58,7 +76,7 @@ export function afterAnswer(budget: CricketBudget, info: { hitsToday?: unknown; 
 export interface CricketAnswer {
   ok: boolean
   matches: RawCricketMatch[]
-  info: { hitsToday?: number; hitsLimit?: number } | null
+  info: { hitsToday?: number; hitsLimit?: number; totalRows?: number } | null
   /** Refused because the day's allowance is gone. */
   limitReached: boolean
 }
@@ -72,17 +90,18 @@ function cleanMatch(row: unknown): RawCricketMatch | null {
   return Object.fromEntries(KEPT_FIELDS.filter((field) => source[field] !== undefined).map((field) => [field, source[field]])) as unknown as RawCricketMatch
 }
 
-export async function fetchCurrentMatches(key: string, fetcher: typeof fetch = fetch): Promise<CricketAnswer> {
+export async function fetchCurrentMatches(key: string, fetcher: typeof fetch = fetch, offset = 0): Promise<CricketAnswer> {
   let response: Response
   try {
-    response = await fetcher(`${URL_BASE}?${new URLSearchParams({ apikey: key, offset: "0" })}`, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) })
+    response = await fetcher(`${URL_BASE}?${new URLSearchParams({ apikey: key, offset: String(offset) })}`, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) })
   } catch {
     throw new Error("Cricket scores did not answer")
   }
   if (!response.ok) throw new Error(`Cricket scores responded ${response.status}`)
   const body = (await response.json().catch(() => null)) as { status?: unknown; reason?: unknown; info?: Record<string, unknown>; data?: unknown } | null
   if (!body) throw new Error("Cricket scores sent no readable answer")
-  const info = body.info ? { hitsToday: typeof body.info.hitsToday === "number" ? body.info.hitsToday : undefined, hitsLimit: typeof body.info.hitsLimit === "number" ? body.info.hitsLimit : undefined } : null
+  const number = (value: unknown) => (typeof value === "number" ? value : undefined)
+  const info = body.info ? { hitsToday: number(body.info.hitsToday), hitsLimit: number(body.info.hitsLimit), totalRows: number(body.info.totalRows) } : null
   const ok = body.status === "success" && Array.isArray(body.data)
   return {
     ok,

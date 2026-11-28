@@ -407,8 +407,15 @@ describe("predictions", () => {
   it("waits for a confirmed result", async () => {
     const { db } = fakeDb()
     await submit(db, match())
-    for (const event of [match({ status: "live", score: { kind: "team", home: 2, away: 1 } }), match({ status: "finished" }), match({ status: "postponed" })]) {
-      expect((await settleMatch(db, event)).settled).toBe(0)
+    // Held at the fixture's own week: past the void limit an unconfirmed game is voided, by design.
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(later(2 * DAY))
+    try {
+      for (const event of [match({ status: "live", score: { kind: "team", home: 2, away: 1 } }), match({ status: "finished" }), match({ status: "postponed" })]) {
+        expect((await settleMatch(db, event)).settled).toBe(0)
+      }
+    } finally {
+      vi.useRealTimers()
     }
   })
 

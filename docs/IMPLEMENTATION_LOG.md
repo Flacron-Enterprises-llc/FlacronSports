@@ -115,3 +115,11 @@ Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeS
 - **Stale warning.** Live cricket and motorsport warn after 15 minutes without an update, not 5, because their feeds move in larger steps.
 - **Race schedule.** The feed named 2027 the current Formula 1 season while 2026's last two races were still to run. The schedule now shows the season whose next session comes first. The feed's "Qualifing" is spelled correctly.
 - **Member page speed.** Every member page prefetched the dozen pages in the menu on load, and each prefetch rendered on the server. On the page being opened, about ten API calls then took around five seconds each. Menu links now load their page on hover, touch or focus.
+
+## 2026-11-29 — football streams, cricket refresh, billing
+
+- Football live streams: 15 more official channels (CazéTV, Saudi Pro League, K League, Thai League, AIFF, WSL, Liga F, DAZN Women's Football, CBS W Golazo, CONMEBOL Libertadores, Lega B, Kings League Spain/Italy/World, Baller League UK). Each was checked in YouTube's channel search for name, verified badge and audience. First tick: 145 channels read, 0 failed.
+- Portuguese and Spanish pre-match and post-match shows (pré-jogo, pós-jogo, previa, rueda de prensa…) are not tied to the game.
+- The ScoreBat live-stream log now says how many streams are tied to a game. ScoreBat's lawful live streams are mostly smaller leagues (Bahrain, Armenia, Iraq, Azerbaijan on 2026-11-29). Top leagues have no lawful free stream, so the site shows their TV listings.
+- Cricket: a run is counted once the source answers, so ticks stopped by deploys no longer use up the daily share. When the labels contradict the stated deficit, the deficit decides which side a follow-on belongs to (Boland v Knights). The free plan allows about 20 four-page runs a day, so scores update roughly every 72 minutes. A paid CricketData plan is the fix for faster updates.
+- Billing: staff see the plan their access includes instead of "No plan".

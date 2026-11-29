@@ -98,3 +98,20 @@ Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeS
   - Twitch: a few official leagues (Kings League) stream there. It needs a Twitch developer app (Client ID and Secret) from the owner.
   - Kick: mostly esports.
   - Not usable: FIFA+ (merged into DAZN), Red Bull TV, ICC.tv, Dailymotion, Vimeo and Facebook. They offer no public embed or discovery API, or an unusable one.
+
+### Third pass, continued: accuracy fixes found in live testing (2026-11-29)
+
+- **Plan chip.** A paid plan picked on an earlier visit stayed in `localStorage`, so a plain "Get started" and the sign-in page both showed it. Now sign-up keeps a plan only when the link carries one, and sign-in never shows a plan or goes to checkout.
+- **Cricket innings against the wrong side.** CricketData labels one side's innings with its own name and the other side's with both names (`"Andaman Admirals,Bihar Rising Inning 1"`), in either order. All both-names labels went to the first side named. A live four-day match therefore showed Warriors with four innings and Dolphins with none.
+  - Such innings now go to the side that has not batted that innings number.
+  - When more than one split fits, the one agreeing with the stated lead, deficit or target wins. This also detects an enforced follow-on.
+  - The job log lists innings labels that do not split cleanly (`oddInnings`).
+- **Four-day games shown as Tests.** CricketData types every two-innings match `test`. Domestic series (Four-Day, Sheffield Shield, Ranji Trophy and others) are now first-class, scheduled for four days.
+- **Stream matching.**
+  - A multi-day match's daily stream ties to the match on any of its days while it is unfinished.
+  - A game listed on each of the three days the job reads counts once.
+  - A game known only by its date matches on that date.
+  - Build-up, preview, press, reaction and weigh-in shows wait for admin review instead of showing as "Official live stream".
+- **Stale warning.** Live cricket and motorsport warn after 15 minutes without an update, not 5, because their feeds move in larger steps.
+- **Race schedule.** The feed named 2027 the current Formula 1 season while 2026's last two races were still to run. The schedule now shows the season whose next session comes first. The feed's "Qualifing" is spelled correctly.
+- **Member page speed.** Every member page prefetched the dozen pages in the menu on load, and each prefetch rendered on the server. On the page being opened, about ten API calls then took around five seconds each. Menu links now load their page on hover, touch or focus.

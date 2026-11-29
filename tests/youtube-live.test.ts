@@ -89,6 +89,25 @@ describe("reading a video", () => {
   })
 })
 
+describe("games over several days", () => {
+  const fourDay = (status: SportEvent["status"]): SportEvent => ({ ...game("cd-1", "Warriors", "Dolphins", "2026-11-26T08:00:00Z"), sportId: "cricket", status, details: { kind: "cricket", format: "first-class", scheduledDays: 4, stage: null } as SportEvent["details"] })
+  const day4 = { title: "Dafabet Warriors vs Hollywoodbets Dolphins - 1st Class Series", scheduledStartUTC: "2026-11-29T07:45:00Z", actualStartUTC: null }
+
+  it("ties each morning's stream to a match still being played", () => {
+    expect(matchStream(day4, [fourDay("live")]).matchId).toBe("cd-1")
+  })
+
+  it("does not tie a stream to a finished match, or past its last day", () => {
+    expect(matchStream(day4, [fourDay("finished")]).matchId).toBeNull()
+    expect(matchStream({ ...day4, scheduledStartUTC: "2026-11-30T07:45:00Z" }, [fourDay("live")]).matchId).toBeNull()
+  })
+
+  it("ties a stream to a game known only by its date, on that date", () => {
+    const dated = { ...game("cd-2", "Eastern Storm", "Northern Cape Heat", "2026-11-29T00:00:00Z"), dateOnly: true }
+    expect(matchStream({ title: "WSB Eastern Storm vs Northern Cape Heat - Pro50", scheduledStartUTC: "2026-11-29T09:00:00Z", actualStartUTC: null }, [dated]).matchId).toBe("cd-2")
+  })
+})
+
 describe("one job run", () => {
   const channels: ChannelInfo[] = [
     { handle: "cplsoccer", id: "UC_cpl", uploads: "UU_cpl", title: "CPL" },

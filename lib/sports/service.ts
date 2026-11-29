@@ -5,7 +5,7 @@ import { getAdminDb } from "@/lib/firebase-admin"
 import { memberFetch, MemberAccessRequired } from "@/lib/member-fetch"
 import { countMetric } from "@/lib/ops/metrics"
 import { cricketFormat, multiDayLength } from "./adapters/cricket"
-import { CRICKET_DATA_PREFIX, cricketDataEvent, fillFromCricketData, matchFor, mergeCricketData, readCricketDataMatch, usableMatches, type RawCricketMatch } from "./adapters/cricketdata"
+import { CRICKET_DATA_PREFIX, cricketDataEvent, fillFromCricketData, matchFor, mergeCricketData, readCricketDataMatch, sideInnings, usableMatches, type RawCricketMatch } from "./adapters/cricketdata"
 import { afterAnswer, budgetDecision, dailyHits, fetchCurrentMatches, keepMatches, PAGE_ROWS, pagesFor, runsPerDay, type CricketBudget } from "./cricketdata"
 import { footballHalves, legAggregate, mayHaveLegs } from "./adapters/football"
 import { hockeyCardTimeline, hockeyPeriods, hockeyTimelineShort } from "./adapters/ice-hockey"
@@ -339,7 +339,16 @@ export async function refreshCricketData(now: Date = new Date(), fetcher: typeof
   const data: CricketDataStore = { matches: keepMatches(previous, answer.matches, now, finished), at: now.getTime() }
   remember(CRICKET_DATA_PATH, data, now.getTime())
   await writeSnapshot(CRICKET_DATA_PATH, { matches: data.matches }, data.at)
-  return { matches: answer.matches.length, pages, complete, stored: data.matches.length, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit, stopped: budget.stopped }
+  // For the job log: innings labels that do not split cleanly between the two sides, so a
+  // score shown against the wrong side can be traced to what the source sent.
+  const oddInnings = answer.matches.flatMap((match) => {
+    const labels = (match.score ?? []).map((row) => row.inning ?? "")
+    const teams = match.teams ?? []
+    const counts = sideInnings(match, teams).map((list) => list.length)
+    const odd = labels.some((label) => label.includes(",")) || counts.some((count) => count > 2) || (labels.length >= 2 && counts.includes(0))
+    return odd ? [`${teams.join(" v ")}: ${labels.join(" | ")}`] : []
+  }).slice(0, 10)
+  return { matches: answer.matches.length, pages, complete, stored: data.matches.length, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit, stopped: budget.stopped, ...(oddInnings.length ? { oddInnings } : {}) }
 }
 
 async function firstSourceEvents(sport: SportDefinition, date: string, refresh = false, storedOnly = false): Promise<{ events: SportEvent[]; stale: boolean }> {

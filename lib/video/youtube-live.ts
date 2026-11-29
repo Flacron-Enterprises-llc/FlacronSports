@@ -239,16 +239,27 @@ export function namesSide(title: string, side: string): boolean {
 
 const startOf = (stream: Pick<LiveStreamRecord, "scheduledStartUTC" | "actualStartUTC">) => Date.parse(stream.actualStartUTC ?? stream.scheduledStartUTC ?? "")
 
+/**
+ * Whether a stream starting then belongs to this game. A match over several days opens a new
+ * stream each morning, so any of its days counts while it is unfinished. A game with only a
+ * date counts on that date.
+ */
+function opensWithin(event: SportEvent, start: number): boolean {
+  const kickoff = Date.parse(event.scheduledStartUTC ?? "")
+  if (!Number.isFinite(kickoff)) return false
+  if (event.dateOnly) return start >= kickoff - OPENS_BEFORE_MS && start < kickoff + DAY_MS + OPENS_AFTER_MS
+  const days = event.details?.kind === "cricket" ? (event.details.scheduledDays ?? 1) : 1
+  if (days > 1 && event.status !== "finished") return start >= kickoff - OPENS_BEFORE_MS && start <= kickoff + (days - 1) * DAY_MS + OPENS_AFTER_MS
+  return start >= kickoff - OPENS_BEFORE_MS && start <= kickoff + OPENS_AFTER_MS
+}
+
 /** A game the stream can be tied to by rule, or null with the reason. */
 export function matchStream(stream: Pick<LiveStreamRecord, "title" | "scheduledStartUTC" | "actualStartUTC">, events: SportEvent[]): { matchId: string | null; note: string } {
   const start = startOf(stream)
   if (!Number.isFinite(start)) return { matchId: null, note: "no start time" }
   const named = events.filter((event) => event.participants.length === 2 && event.participants.every((side) => side.name && side.name !== "TBD" && namesSide(stream.title, side.name)))
   if (named.length === 0) return { matchId: null, note: "no game names both sides" }
-  const timed = named.filter((event) => {
-    const kickoff = Date.parse(event.scheduledStartUTC ?? "")
-    return Number.isFinite(kickoff) && start >= kickoff - OPENS_BEFORE_MS && start <= kickoff + OPENS_AFTER_MS
-  })
+  const timed = named.filter((event) => opensWithin(event, start))
   if (timed.length === 0) return { matchId: null, note: "sides match but the start time does not" }
   if (timed.length > 1) return { matchId: null, note: "more than one game fits" }
   return { matchId: timed[0].id, note: "both sides and start time match" }

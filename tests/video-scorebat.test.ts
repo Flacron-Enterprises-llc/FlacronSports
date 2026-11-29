@@ -15,7 +15,7 @@ vi.mock("@/lib/firebase-admin", () => ({
   }),
 }))
 
-import { clearClipCache, normalizeClips, refreshClips, storedClips } from "@/lib/video/scorebat"
+import { clearClipCache, mergeStreams, normalizeClips, refreshClips, refreshLiveClips, storedClips } from "@/lib/video/scorebat"
 
 const embed = (src: string) => `<div><iframe src='${src}' allowfullscreen></iframe></div>`
 const row = (src = "https://www.scorebat.com/embed/v/abc123==/?utm_source=api") => ({
@@ -85,5 +85,33 @@ describe("refreshClips", () => {
     await refreshClips(start)
     clearClipCache()
     expect(await storedClips(start + 8 * 86_400_000)).toEqual([])
+  })
+})
+
+describe("the plan's stream list", () => {
+  it("treats every video on it as a stream, whatever its title says", () => {
+    const [clip] = normalizeClips([row()], true)
+    expect(clip.videos?.map((video) => video.kind)).toEqual(["live"])
+  })
+
+  it("adds a game's stream to its feed row, and keeps a stream with no feed row", () => {
+    const [feedRow] = normalizeClips([row()])
+    const [stream] = normalizeClips([{ ...row("https://www.scorebat.com/embed/v/live999==/"), videos: [{ id: "video-9", title: "Match", embed: embed("https://www.scorebat.com/embed/v/live999==/") }] }], true)
+    const [other] = normalizeClips([{ ...row("https://www.scorebat.com/embed/v/other==/"), title: "C - D", videos: [{ id: "video-8", title: "Match", embed: embed("https://www.scorebat.com/embed/v/other==/") }] }], true)
+    const merged = mergeStreams([{ ...feedRow, home: "A", away: "B" }], [{ ...stream, home: "A", away: "B" }, { ...other, home: "C", away: "D" }])
+    expect(merged).toHaveLength(2)
+    expect(merged[0].videos?.map((video) => video.kind)).toEqual(["highlight", "live"])
+  })
+
+  it("stores the list, shows it with the feed, and never puts the token in the job log", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => feed(String(url).includes("live-streams") ? [{ ...row("https://www.scorebat.com/embed/v/live999==/"), title: "E - F", videos: [{ id: "v", title: "Live", embed: embed("https://www.scorebat.com/embed/v/live999==/") }] }] : [row()])))
+    const state = await refreshLiveClips()
+    expect(state).toMatch(/^stored_1 /)
+    expect(state).not.toContain("secret-token")
+    expect(state).not.toContain("embed/v")
+    clearClipCache()
+    const clips = await storedClips()
+    expect(clips.some((clip) => clip.title === "E - F" && clip.videos?.[0]?.kind === "live")).toBe(true)
+    vi.unstubAllGlobals()
   })
 })

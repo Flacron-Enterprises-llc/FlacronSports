@@ -1,9 +1,12 @@
 // Official live streams from the approved YouTube channels (streaming plan, option B).
 //
-// Only the scheduled job calls YouTube. Each run reads the recent uploads of half the
-// approved channels, so every channel is checked about every 30 minutes, and asks for the
-// live state of anything new or still on air. That is about 50 quota units a run, roughly
-// 5,000 of the free 10,000 a day. Visitors read what the job stored.
+// Only the scheduled job calls YouTube. Each run reads the recent uploads of every approved
+// channel from its public RSS feed, which costs no quota, and asks the Data API only for
+// videos it has not seen yet or that are still on air or scheduled. Ordinary uploads are
+// remembered so they are never read twice. A few channels a run are also read through the
+// API's upload list, as a check on the feed. That is a few units a run, well under the free
+// 10,000 a day, so the list can hold every official channel worth having. Visitors read
+// what the job stored.
 //
 // A stream is shown on a game only when all of these hold: the channel is on the approved
 // list, the owner allows embedding, the video is public, YouTube says it is live or about
@@ -27,6 +30,14 @@ const OPENS_BEFORE_MS = 2 * 3_600_000
 const OPENS_AFTER_MS = 90 * 60_000
 /** Ended streams are kept a while so the admin list shows what just finished. */
 const KEEP_ENDED_MS = 6 * 3_600_000
+/** Channels a run reads through the API's upload list too, in turn, in case the feed lags. */
+const CHECKED_PER_RUN = 6
+/** Channels whose feed failed that may be read through the API instead, in one run. */
+const FALLBACK_PER_RUN = 10
+/** Feeds read side by side. */
+const FEEDS_AT_ONCE = 8
+/** Ordinary uploads remembered so they are not read again. */
+const PLAIN_KEPT = 4000
 
 export type StreamState = "live" | "upcoming" | "ended" | "unavailable"
 export type StreamDecision = "auto" | "approved" | "rejected" | "pending"
@@ -60,9 +71,11 @@ export interface LiveStreamRecord {
 
 export interface LiveStore {
   streams: LiveStreamRecord[]
-  /** Index into the channel list where the next run starts. */
+  /** Index into the channel list where the next API check starts. */
   cursor: number
   at: number
+  /** Videos already read that are not streams, newest last. */
+  plain?: string[]
 }
 
 export interface StreamReview {
@@ -129,6 +142,26 @@ async function videoDetails(ids: string[], key: string, fetcher: typeof fetch): 
     items.push(...(body.items ?? []))
   }
   return items
+}
+
+const FEED = "https://www.youtube.com/feeds/videos.xml"
+
+/** Recent uploads of one channel from its public feed: no quota. */
+export async function feedUploads(channel: ChannelInfo, fetcher: typeof fetch, now: number): Promise<string[]> {
+  let response: Response
+  try {
+    response = await fetcher(`${FEED}?channel_id=${encodeURIComponent(channel.id)}`, { cache: "no-store", signal: AbortSignal.timeout(TIMEOUT_MS) })
+  } catch {
+    throw new Error("YouTube feed did not answer")
+  }
+  if (!response.ok) throw new Error(`YouTube feed responded ${response.status}`)
+  const xml = await response.text()
+  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].flatMap(([, entry]) => {
+    const id = entry.match(/<yt:videoId>([\w-]{11})<\/yt:videoId>/)?.[1]
+    // A scheduled stream is listed when it is created, so its time can be days old.
+    const at = Date.parse(entry.match(/<published>([^<]+)<\/published>/)?.[1] ?? "")
+    return id && (!Number.isFinite(at) || now - at <= RECENT_MS) ? [id] : []
+  })
 }
 
 /** Recent uploads of one channel: one unit. */
@@ -244,10 +277,10 @@ export function playsIn(stream: Pick<LiveStreamRecord, "regionAllowed" | "region
   return true
 }
 
-/** Channels for this run: half the list, turning so each is read every second run. */
-export function channelsForRun(channels: ChannelInfo[], cursor: number): { pick: ChannelInfo[]; next: number } {
+/** A turning slice of the channels, so each has its turn. */
+export function channelsForRun(channels: ChannelInfo[], cursor: number, count = Math.ceil(channels.length / 2)): { pick: ChannelInfo[]; next: number } {
   if (channels.length === 0) return { pick: [], next: 0 }
-  const size = Math.ceil(channels.length / 2)
+  const size = Math.min(count, channels.length)
   const start = cursor % channels.length
   const pick = [...channels.slice(start), ...channels.slice(0, start)].slice(0, size)
   return { pick, next: (start + size) % channels.length }
@@ -265,16 +298,38 @@ export interface SweepDeps {
 
 /** One job run. Streams already known are re-read every run, so one that ends leaves quickly. */
 export async function sweep({ key, channels, previous, events, reviews, now, fetcher = fetch }: SweepDeps): Promise<{ store: LiveStore; read: number; failed: number }> {
-  const { pick, next } = channelsForRun(channels, previous?.cursor ?? 0)
+  const { pick: checked, next } = channelsForRun(channels, previous?.cursor ?? 0, CHECKED_PER_RUN)
+  const checkedHandles = new Set(checked.map((channel) => channel.handle))
   const handleById = new Map<string, string>()
   let failed = 0
-  for (const channel of pick) {
-    const ids = await recentUploads(channel, key, fetcher, now.getTime()).catch((error: Error) => {
-      failed++
-      console.error("YouTube uploads not read", channel.handle, error.message)
-      return []
-    })
-    for (const id of ids) handleById.set(id, channel.handle)
+  let fallbacks = 0
+  const at = now.getTime()
+  const note = (channel: ChannelInfo) => (error: Error) => {
+    failed++
+    console.error("YouTube uploads not read", channel.handle, error.message)
+    return [] as string[]
+  }
+  const readChannel = async (channel: ChannelInfo) => {
+    let ids = await feedUploads(channel, fetcher, at).catch(() => null)
+    if (ids === null && !checkedHandles.has(channel.handle)) {
+      ids = fallbacks++ < FALLBACK_PER_RUN ? await recentUploads(channel, key, fetcher, at).catch(note(channel)) : note(channel)(new Error("feed failed"))
+    }
+    if (checkedHandles.has(channel.handle)) ids = [...(ids ?? []), ...(await recentUploads(channel, key, fetcher, at).catch(note(channel)))]
+    return { channel, ids: ids ?? [] }
+  }
+  // A few at a time: quick, without looking like a flood to YouTube.
+  for (let index = 0; index < channels.length; index += FEEDS_AT_ONCE) {
+    for (const { channel, ids } of await Promise.all(channels.slice(index, index + FEEDS_AT_ONCE).map(readChannel))) {
+      for (const id of ids) handleById.set(id, channel.handle)
+    }
+  }
+  // An upload read once and found not to be a stream never becomes one. Streams already
+  // stored are read again below only while they matter.
+  const plain = new Set(previous?.plain ?? [])
+  const stored = new Map((previous?.streams ?? []).map((stream) => [stream.videoId, stream]))
+  for (const id of [...handleById.keys()]) {
+    const known = stored.get(id)
+    if (plain.has(id) || (known && known.state !== "live" && known.state !== "upcoming" && !reviews[id])) handleById.delete(id)
   }
   const keep = (previous?.streams ?? []).filter((stream) => stream.state === "live" || stream.state === "upcoming" || reviews[stream.videoId])
   for (const stream of keep) if (!handleById.has(stream.videoId)) handleById.set(stream.videoId, stream.handle)
@@ -286,17 +341,26 @@ export async function sweep({ key, channels, previous, events, reviews, now, fet
   // The channel is checked by its id, which a title or a re-upload cannot imitate.
   const approvedById = new Map(channels.filter((channel) => APPROVED_CHANNELS.has(channel.handle)).map((channel) => [channel.id, channel.handle]))
   const fresh = new Map<string, LiveStreamRecord>()
+  const returned = new Set(items.map((item) => item.id))
+  // Gone, private or not a stream: remembered, unless it is a stream already stored.
+  for (const id of handleById.keys()) if (!returned.has(id) && !stored.has(id)) plain.add(id)
   for (const item of items) {
     const handle = approvedById.get(item.snippet?.channelId ?? "")
-    if (!handle) continue
+    if (!handle) {
+      plain.add(item.id)
+      continue
+    }
     const record = readVideo(item, handle, now)
-    if (!record) continue
+    if (!record) {
+      plain.add(item.id)
+      continue
+    }
     fresh.set(item.id, decide(record, events, reviews[item.id]))
   }
   // Read before and missing now: deleted or made private. Ended ones stay a few hours for admin.
   const carried = (previous?.streams ?? []).filter((stream) => !fresh.has(stream.videoId) && stream.state === "ended" && now.getTime() - Date.parse(stream.checkedAt) < KEEP_ENDED_MS)
   const streams = [...fresh.values(), ...carried].filter((stream) => stream.state !== "ended" || now.getTime() - startOf(stream) < DAY_MS)
-  return { store: { streams, cursor: next, at: now.getTime() }, read: pick.length, failed }
+  return { store: { streams, cursor: next, at: now.getTime(), plain: [...plain].slice(-PLAIN_KEPT) }, read: channels.length, failed }
 }
 
 /** Fresh state for one video, at the moment a member presses play. One unit. */

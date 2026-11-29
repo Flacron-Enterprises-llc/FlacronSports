@@ -4,12 +4,17 @@ import type { EventStatus, SportEvent } from "@/lib/sports/types"
 import { findGame } from "./clip-match"
 
 const FEED_URL = "https://www.scorebat.com/video-api/v3/feed/"
+// The Starter plan's own list of match streams. The feed carries only some of them.
+const LIVE_URL = "https://www.scorebat.com/video-api/v3/live-streams/"
 const SNAPSHOT_KEY = "scorebat:feed"
+const LIVE_KEY = "scorebat:live"
 // Every call spends quota, so one job refreshes a stored copy and visitors read that.
 // The spec's plan is 5,000 credits a month: five for a feed call, one for a video view. Two hours is
 // 360 calls, 1,800 credits, which leaves the rest for viewing. The feed sends no quota headers.
 const REFRESH_MS = 2 * 3_600_000
 const SHOW_LIMIT_MS = 7 * 86_400_000
+/** A stream list older than this says nothing about what is on now. */
+const LIVE_LIMIT_MS = 6 * 3_600_000
 const MEMORY_MS = 5 * 60_000
 const TIMEOUT_MS = 15_000
 const DAY_MS = 86_400_000
@@ -99,9 +104,10 @@ function toVideos(row: RawClip): StoredVideo[] {
 const leadOf = (videos: StoredVideo[]) => videos.find((video) => video.kind === "highlight") ?? videos.find((video) => video.kind === "goal") ?? videos.find((video) => video.kind === "live")
 
 /** Keeps only provider player addresses, so raw embed HTML never reaches a page. */
-export function normalizeClips(rows: RawClip[] | null | undefined): StoredClip[] {
+export function normalizeClips(rows: RawClip[] | null | undefined, onlyLive = false): StoredClip[] {
   return (rows ?? []).flatMap((row) => {
-    const videos = toVideos(row)
+    // Everything the stream list holds is a stream, whatever its title says.
+    const videos = onlyLive ? toVideos(row).filter((video) => video.kind !== "match").map((video) => ({ ...video, kind: "live" as const })) : toVideos(row)
     const lead = leadOf(videos)
     if (!lead || !row.title) return []
     const date = row.date ? new Date(row.date) : null
@@ -160,15 +166,62 @@ export function clearClipCache(): void {
 
 export async function storedClips(now: number = Date.now()): Promise<StoredClip[]> {
   if (memory && now - memory.at < MEMORY_MS) return memory.clips
-  const snapshot = await readSnapshot(SNAPSHOT_KEY)
-  const clips = snapshot && now - snapshot.at < SHOW_LIMIT_MS ? (snapshot.data as StoredClip[]) : []
+  const [snapshot, live] = await Promise.all([readSnapshot(SNAPSHOT_KEY), readSnapshot(LIVE_KEY).catch(() => null)])
+  const feed = snapshot && now - snapshot.at < SHOW_LIMIT_MS ? (snapshot.data as StoredClip[]) : []
+  const streams = live && now - live.at < LIVE_LIMIT_MS ? (live.data as StoredClip[]) : []
+  const clips = mergeStreams(feed, streams)
   memory = { clips, at: now }
   return clips
+}
+
+/** Streams join the feed's row for the same game, or stand as their own row. */
+export function mergeStreams(feed: StoredClip[], streams: StoredClip[]): StoredClip[] {
+  const keyOf = (clip: StoredClip) => clip.matchId ?? `${clip.home ?? ""}|${clip.away ?? ""}|${clip.dateUTC?.slice(0, 10) ?? ""}`.toLowerCase()
+  const rows: (StoredClip & { videos: StoredVideo[] })[] = feed.map((clip) => ({ ...clip, videos: clipVideos(clip) }))
+  const byKey = new Map(rows.map((clip) => [keyOf(clip), clip]))
+  for (const stream of streams) {
+    const row = byKey.get(keyOf(stream))
+    if (!row) {
+      const own = { ...stream, videos: clipVideos(stream) }
+      rows.push(own)
+      byKey.set(keyOf(own), own)
+      continue
+    }
+    const have = new Set(row.videos.map((video) => video.id))
+    row.videos = [...row.videos, ...clipVideos(stream).filter((video) => !have.has(video.id))]
+  }
+  return rows
 }
 
 /** Newest first, so a same-day clip is never cut off behind older ones. Undated clips go last. */
 export const newestFirst = <T extends Pick<Clip, "dateUTC">>(clips: T[]): T[] =>
   [...clips].sort((a, b) => (b.dateUTC ?? "").localeCompare(a.dateUTC ?? ""))
+
+/**
+ * The plan's stream list, on the same two-hour turn as the feed so the month's credits
+ * still leave room for viewing. A stream is offered only inside streamOpen's window.
+ */
+export async function refreshLiveClips(now: number = Date.now()): Promise<string> {
+  const token = process.env.SCOREBAT_TOKEN
+  if (!token) return "disabled"
+  const snapshot = await readSnapshot(LIVE_KEY)
+  if (snapshot && now - snapshot.at < REFRESH_MS) return "fresh"
+  try {
+    const response = await fetch(`${LIVE_URL}?token=${encodeURIComponent(token)}`, { signal: AbortSignal.timeout(TIMEOUT_MS), cache: "no-store" })
+    if (!response.ok) return `failed_${response.status}`
+    const body = (await response.json()) as { response?: RawClip[] | { list?: RawClip[] } }
+    const rows = Array.isArray(body.response) ? body.response : body.response?.list
+    const clips = normalizeClips(rows, true)
+    // For the job log: what the list holds, never an address (they carry the token).
+    const shape = { rows: Array.isArray(rows) ? rows.length : -1, kept: clips.length, keys: rows?.[0] ? Object.keys(rows[0]).join(",") : "", sample: rows?.[0]?.title ?? "" }
+    const linked = clips.length > 0 ? linkClips(clips, await gamesAround(clips), (snapshot?.data as StoredClip[] | undefined) ?? []) : []
+    await writeSnapshot(LIVE_KEY, linked, now)
+    memory = null
+    return `stored_${linked.length} ${JSON.stringify(shape)}`
+  } catch {
+    return "failed"
+  }
+}
 
 /** Called by the scheduled job only. The error never carries the address, which holds the token. */
 export async function refreshClips(now: number = Date.now()): Promise<string> {

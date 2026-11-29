@@ -88,3 +88,13 @@ Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeS
 - Member pages on mobile and tablet: needs the owner to sign in once in the test browser window (`docs/QA_FINDINGS.md`).
 - QA-08 (Statistics tab before data is known), QA-10 (soft 404), QA-12 (time flicker).
 - "Watch on official broadcaster" links: TV listings give channel names only, not watch pages; a verified list per competition and country is needed from the owner.
+
+## Third pass (2026-11-29): more official live streams
+
+- **YouTube quota.** Uploads are now read from each channel's public RSS feed, which costs no quota. The Data API is asked only about videos not seen before, or still live or scheduled. Ordinary uploads are remembered (`plain`, last 4,000) and never read again. Six channels a run are also read through `playlistItems` as a check on the feed, and up to ten channels whose feed fails fall back to it. A run costs a few units instead of about 50, so every channel is read on every run, not every second one.
+- **Channel list.** Added 50 federation, league and promoter channels that stream live on YouTube, across cricket, basketball, volleyball, rugby, ice hockey, baseball, football, American football, combat sports and motorsport. Each handle was checked against YouTube's channel search (name, verified badge, audience) before it was added. Guessed handles are unsafe: `@bcci` is a small unrelated channel and `@englandcricket` does not exist.
+- **ScoreBat live streams.** The Starter plan includes `video-api/v3/live-streams/` (the endpoint's own error says so), but only the highlights feed was being read. The job now reads the stream list every two hours, the same turn as the feed, to keep monthly credits free for viewing. It treats every video on the list as a stream and joins each to its game. It is shown only inside the existing `streamOpen` window. The job log records the list's shape (row count, field names, sample title) without addresses, because those carry the token.
+- **Other platforms (researched, not integrated).**
+  - Twitch: a few official leagues (Kings League) stream there. It needs a Twitch developer app (Client ID and Secret) from the owner.
+  - Kick: mostly esports.
+  - Not usable: FIFA+ (merged into DAZN), Red Bull TV, ICC.tv, Dailymotion, Vimeo and Facebook. They offer no public embed or discovery API, or an unusable one.

@@ -96,31 +96,70 @@ describe("one job run", () => {
     { handle: "notonlist", id: "UC_x", uploads: "UU_x", title: "Someone" },
   ]
 
-  it("reads half the channels, turns the cursor, keeps only approved channels and never logs the key", async () => {
+  const feedOf = (ids: string[], published = "2026-11-28T12:00:00+00:00") =>
+    `<feed>${ids.map((id) => `<entry><id>yt:video:${id}</id><yt:videoId>${id}</yt:videoId><published>${published}</published></entry>`).join("")}</feed>`
+  const live = { id: "abcdefghijk", snippet: { title: "Forge FC vs Cavalry FC LIVE", channelId: "UC_cpl", channelTitle: "CPL", liveBroadcastContent: "live" }, status: { embeddable: true, privacyStatus: "public" }, liveStreamingDetails: { actualStartTime: "2026-11-28T18:50:00Z" } }
+
+  it("turns a slice of the channel list", () => {
     expect(channelsForRun(channels, 0).pick.map((item) => item.handle)).toEqual(["cplsoccer", "nba"])
     expect(channelsForRun(channels, 2).pick.map((item) => item.handle)).toEqual(["notonlist", "cplsoccer"])
+    expect(channelsForRun(channels, 1, 1)).toEqual({ pick: [channels[1]], next: 2 })
+  })
 
+  it("reads every channel's free feed, keeps only approved channels and never logs the key", async () => {
     const calls: string[] = []
     const fetcher = (async (input: string | URL | Request) => {
       const url = new URL(String(input))
       calls.push(url.pathname.split("/").pop() as string)
-      if (url.pathname.endsWith("playlistItems")) {
-        // A video credited elsewhere must still be checked by its own channel id.
-        const items = ["abcdefghijk", "zzzzzzzzzzz"].map((videoId) => ({ contentDetails: { videoId, videoPublishedAt: "2026-11-28T12:00:00Z" } }))
-        return new Response(JSON.stringify({ items }))
-      }
+      // A video credited elsewhere must still be checked by its own channel id.
+      if (url.pathname.endsWith("videos.xml")) return new Response(url.searchParams.get("channel_id") === "UC_cpl" ? feedOf(["abcdefghijk", "zzzzzzzzzzz"]) : feedOf([]))
+      if (url.pathname.endsWith("playlistItems")) return new Response(JSON.stringify({ items: [] }))
       return new Response(JSON.stringify({ items: [
-        { id: "abcdefghijk", snippet: { title: "Forge FC vs Cavalry FC LIVE", channelId: "UC_cpl", channelTitle: "CPL", liveBroadcastContent: "live" }, status: { embeddable: true, privacyStatus: "public" }, liveStreamingDetails: { actualStartTime: "2026-11-28T18:50:00Z" } },
+        live,
         { id: "zzzzzzzzzzz", snippet: { title: "Lakers vs Celtics", channelId: "UC_imposter", channelTitle: "NBA fan", liveBroadcastContent: "live" }, status: { embeddable: true, privacyStatus: "public" }, liveStreamingDetails: { actualStartTime: "2026-11-28T18:50:00Z" } },
       ] }))
     }) as typeof fetch
 
-    const { store } = await sweep({ key: KEY, channels: channels.slice(0, 2), previous: null, events: [game("tsdb-1", "Forge FC", "Cavalry FC", "2026-11-28T19:00:00Z")], reviews: {}, now: NOW, fetcher })
+    const { store, read } = await sweep({ key: KEY, channels: channels.slice(0, 2), previous: null, events: [game("tsdb-1", "Forge FC", "Cavalry FC", "2026-11-28T19:00:00Z")], reviews: {}, now: NOW, fetcher })
+    expect(read).toBe(2)
     expect(store.streams).toHaveLength(1)
     expect(store.streams[0]).toMatchObject({ videoId: "abcdefghijk", decision: "auto", matchId: "tsdb-1" })
-    // Two channels: one is read this run, the other next run.
-    expect(calls).toEqual(["playlistItems", "videos"])
+    expect(calls.filter((name) => name === "videos.xml")).toHaveLength(2)
+    expect(calls.filter((name) => name === "videos")).toHaveLength(1)
+    // The imposter's video is remembered and not read again.
+    expect(store.plain).toContain("zzzzzzzzzzz")
     expect(JSON.stringify(store)).not.toContain(KEY)
+  })
+
+  it("never reads an ordinary upload twice, but always reads a stream on air", async () => {
+    const asked: string[] = []
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = new URL(String(input))
+      if (url.pathname.endsWith("videos.xml")) return new Response(url.searchParams.get("channel_id") === "UC_cpl" ? feedOf(["abcdefghijk", "plainupload"]) : feedOf([]))
+      if (url.pathname.endsWith("playlistItems")) return new Response(JSON.stringify({ items: [] }))
+      asked.push(...(url.searchParams.get("id") ?? "").split(","))
+      return new Response(JSON.stringify({ items: [live, { id: "plainupload", snippet: { title: "Goals", channelId: "UC_cpl" }, status: { embeddable: true, privacyStatus: "public" } }].filter((item) => asked.includes(item.id)) }))
+    }) as typeof fetch
+    const first = await sweep({ key: KEY, channels: channels.slice(0, 1), previous: null, events: [], reviews: {}, now: NOW, fetcher })
+    expect(first.store.plain).toEqual(["plainupload"])
+    asked.length = 0
+    await sweep({ key: KEY, channels: channels.slice(0, 1), previous: first.store, events: [], reviews: {}, now: NOW, fetcher })
+    expect(asked).toEqual(["abcdefghijk"])
+  })
+
+  it("reads a channel through the API when its feed fails", async () => {
+    const calls: string[] = []
+    const fetcher = (async (input: string | URL | Request) => {
+      const url = new URL(String(input))
+      calls.push(url.pathname.split("/").pop() as string)
+      if (url.pathname.endsWith("videos.xml")) return new Response("", { status: 500 })
+      if (url.pathname.endsWith("playlistItems")) return new Response(JSON.stringify({ items: [{ contentDetails: { videoId: "abcdefghijk", videoPublishedAt: "2026-11-28T12:00:00Z" } }] }))
+      return new Response(JSON.stringify({ items: [live] }))
+    }) as typeof fetch
+    const { store, failed } = await sweep({ key: KEY, channels: channels.slice(0, 1), previous: null, events: [], reviews: {}, now: NOW, fetcher })
+    expect(failed).toBe(0)
+    expect(store.streams.map((stream) => stream.videoId)).toEqual(["abcdefghijk"])
+    expect(calls).toContain("playlistItems")
   })
 
   it("reports a failed channel and keeps going", async () => {
@@ -130,7 +169,8 @@ describe("one job run", () => {
       return new Response(JSON.stringify({ items: [] }))
     }) as typeof fetch
     const result = await sweep({ key: KEY, channels, previous: null, events: [], reviews: {}, now: NOW, fetcher })
-    expect(result.failed).toBe(2)
+    // The feeds answered with nothing; the three API checks this run were refused.
+    expect(result.failed).toBe(3)
     expect(result.store.streams).toEqual([])
   })
 })

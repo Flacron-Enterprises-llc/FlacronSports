@@ -59,6 +59,66 @@ export const APPROVED_CHANNELS = new Set([
   "tntfightsports", // TNT Sports, rights holder for UFC and boxing
   // Motorsport
   "tntsports", // UK rights holder: MotoGP, Premiership Rugby
+  // Added 2026-11-29: federation, league and promoter channels that stream games live on
+  // YouTube. Each handle was checked against YouTube's own channel search (name, verified
+  // badge, audience), because a guessed handle can belong to someone else: @bcci is not the BCCI.
+  // Cricket boards and leagues
+  "pakistancricket", // Pakistan Cricket Board
+  "officialenglandcricket", // England and Wales Cricket Board
+  "cricketcomau", // Cricket Australia
+  "nzctv", // New Zealand Cricket
+  "cricketsatv", // Cricket South Africa
+  "srilankacricket", // Sri Lanka Cricket
+  "afghanistancricketboard", // Afghanistan Cricket Board
+  "zimbabwecricket431", // Zimbabwe Cricket
+  "cricketirelandlive", // Cricket Ireland
+  "cricketscotlandtv", // Cricket Scotland
+  "officialcplt20", // Caribbean Premier League
+  "sa20_league", // SA20
+  "ilt20official", // International League T20
+  "mlc_network", // Major League Cricket
+  // Basketball
+  "fiba", // FIBA
+  // Volleyball
+  "volleyballworld", // Volleyball World, the FIVB's events company
+  "legavolley", // Italian men's Serie A
+  "legavolleyfemminile", // Italian women's Serie A
+  // Rugby
+  "worldrugby", // World Rugby
+  "rugbyeuropeofficial", // Rugby Europe
+  "investecchampionscup", // EPCR: Champions Cup and Challenge Cup
+  "superrugbypacific", // Super Rugby Pacific
+  "nrl", // National Rugby League
+  "super_league", // Rugby league's Super League
+  "top14", // Top 14
+  // Ice hockey
+  "iihf", // International Ice Hockey Federation
+  "championshockeyleague", // Champions Hockey League
+  // Baseball
+  "wbsc", // World Baseball Softball Confederation
+  // Football
+  "indiansuperleague", // Indian Super League
+  "spflofficial", // Scottish Professional Football League
+  "nwslsoccer", // National Women's Soccer League
+  "ofcfootball", // Oceania Football Confederation
+  // American football
+  "theufl", // United Football League
+  // Combat sports
+  "onechampionship", // ONE Championship, promoter of its own events
+  "bkfc", // Bare Knuckle Fighting Championship
+  "matchroomboxing", // Matchroom Boxing, promoter of its own cards
+  "bellatormma", // Bellator
+  // Motorsport
+  "imsaofficial", // IMSA
+  "fiawec", // FIA World Endurance Championship
+  "fiaformulae", // Formula E
+  "wrc", // FIA World Rally Championship
+  "dtm", // DTM
+  "worldsbk", // WorldSBK
+  "nascar", // NASCAR
+  "indycar", // IndyCar
+  "gtworld", // SRO's GT World Challenge
+  "supercars", // Supercars Championship
 ])
 
 export const handleOf = (authorUrl: string | null | undefined): string | null => authorUrl?.match(/youtube\.com\/@([\w.-]+)/i)?.[1]?.toLowerCase() ?? null

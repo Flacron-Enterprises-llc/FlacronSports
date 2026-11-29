@@ -18,7 +18,7 @@ import { isFollowed, type Following } from "@/lib/sports/following"
 import { selectForReports } from "@/lib/sports/priority"
 import type { EventFeed, SportId } from "@/lib/sports/types"
 import { videoFor } from "@/lib/video/catalog"
-import { refreshClips, storedClips } from "@/lib/video/scorebat"
+import { refreshClips, refreshLiveClips, storedClips } from "@/lib/video/scorebat"
 import { refreshYoutubeLive } from "@/lib/video/live-streams"
 import { collectLeagueEvents, enabledSports, feedIsLimited, getEvent, getEvents, getMatchDetail, providerStatus, refreshBroadcasts, refreshCricketData, sportFeedStates, storedEvents, utcDate } from "@/lib/sports/service"
 import type { SportEvent } from "@/lib/sports/types"
@@ -181,7 +181,7 @@ const JOBS = {
     for (const target of listingTargets(now)) await refreshBroadcasts(target.date, target.sportId).catch(() => undefined)
     return days
   },
-  clips: async () => ({ state: await refreshClips() }),
+  clips: async () => ({ state: await refreshClips(), live: await refreshLiveClips() }),
   // Last, because a full share is about 200 seconds in the provider queue.
   leagues: async ({ now }: JobContext) => collectLeagueEvents(TICK_MS, now),
 } as const

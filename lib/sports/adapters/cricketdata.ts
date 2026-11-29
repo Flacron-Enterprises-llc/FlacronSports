@@ -138,6 +138,29 @@ export function stateFits(text: string | null | undefined, teams: string[], tota
  * the one where sides take turns, as they do unless the follow-on is enforced. A label that
  * fits neither side is left out.
  */
+const sideTotals = (rows: PlacedInnings[]) => [0, 1].map((side) => rows.filter((row) => row.side === side).reduce((sum, row) => sum + row.innings.runs, 0))
+
+/**
+ * The source sometimes files a follow-on under the wrong side's name. When the labels give
+ * totals the stated state of play rules out, the fewest moves that make them agree win.
+ */
+function statedSplit(status: string | null | undefined, teams: string[], placed: PlacedInnings[]): PlacedInnings[] {
+  const fits = (rows: PlacedInnings[]) => stateFits(status, teams, sideTotals(rows))
+  if (placed.length === 0 || placed.length > 6 || fits(placed)) return placed
+  let best: { rows: PlacedInnings[]; moves: number } | null = null
+  for (let mask = 0; mask < 1 << placed.length; mask++) {
+    const rows = placed.map((row, index) => ({ ...row, side: (mask >> index) & 1 }))
+    const valid = [0, 1].every((side) => {
+      const numbers = rows.filter((row) => row.side === side).map((row) => row.number)
+      return numbers.length <= 2 && new Set(numbers).size === numbers.length
+    })
+    if (!valid || !fits(rows)) continue
+    const moves = rows.filter((row, index) => row.side !== placed[index].side).length
+    if (!best || moves < best.moves) best = { rows, moves }
+  }
+  return best && best.moves < placed.length ? best.rows : placed
+}
+
 export function sideInnings(match: Pick<RawCricketMatch, "score" | "status">, teams: string[]): Innings[][] {
   const rows: PlacedInnings[] = []
   ;(match.score ?? []).forEach((row, at) => {
@@ -164,6 +187,7 @@ export function sideInnings(match: Pick<RawCricketMatch, "score" | "status">, te
     const best = (agreeing.length ? agreeing : splits).sort((a, b) => turns(b) - turns(a))[0]
     if (best) placed = best
   }
+  placed = teams.length === 2 ? statedSplit(match.status, teams, placed) : placed
   return teams.map((_, side) => placed.filter((row) => row.side === side).sort((a, b) => a.number - b.number || a.at - b.at).map((row) => row.innings))
 }
 

@@ -304,11 +304,14 @@ export async function refreshCricketData(now: Date = new Date(), fetcher: typeof
     remember(CRICKET_BUDGET_PATH, budget, now.getTime())
     await writeSnapshot(CRICKET_BUDGET_PATH, budget, now.getTime())
   }
-  // Counted before the call, so a call that dies half way is still counted and never retried at once.
-  let budget: CricketBudget = { ...decision.budget, used: decision.budget.used + 1, lastAt: now.getTime() }
+  // The time is kept before the call, so a run that dies half way is never retried at once.
+  // The run is counted once the source answers: a run stopped by a deploy before that spent
+  // nothing, and counting it held the scores back for hours. The source's own count and its
+  // reserve still cap the day if an answered run dies before it is saved.
+  let budget: CricketBudget = { ...decision.budget, lastAt: now.getTime() }
   await saveBudget(budget)
   const first = await fetchCurrentMatches(key, fetcher)
-  budget = afterAnswer(budget, first.info, first.limitReached)
+  budget = afterAnswer({ ...budget, used: budget.used + 1 }, first.info, first.limitReached)
   await saveBudget(budget)
   if (!first.ok) return { refused: true, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit }
   const pages = pagesFor(first.info?.totalRows)

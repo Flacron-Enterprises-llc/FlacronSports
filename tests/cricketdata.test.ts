@@ -117,6 +117,14 @@ describe("innings labels", () => {
     expect(runs(sideInnings({ score, status: "Day 3: Stumps - Boland trail by 245 runs" }, ["Boland", "Knights"]))).toEqual([[320, 38], [603]])
   })
 
+  it("moves a follow-on the source filed under the wrong side when the deficit says so", () => {
+    const score = [inn("knights Inning 1", 603, 9), inn("boland Inning 1", 320), inn("knights Inning 2", 38, 1)]
+    expect(runs(sideInnings({ score, status: "Day 3: Stumps - Boland trail by 245 runs" }, ["Boland", "Knights"]))).toEqual([[320, 38], [603]])
+    // Labels that agree with the stated state stay as they are.
+    expect(runs(sideInnings({ score, status: "Day 3: Stumps - Knights lead by 321 runs" }, ["Boland", "Knights"]))).toEqual([[320], [603, 38]])
+    expect(runs(sideInnings({ score, status: "Day 3: Stumps" }, ["Boland", "Knights"]))).toEqual([[320], [603, 38]])
+  })
+
   it("proves the comma rule with the trail and lead figures", () => {
     const test = scoreOf("29f0a681")
     expect(test.homeInnings?.map(line)).toEqual(["386/10 (111.5)"])

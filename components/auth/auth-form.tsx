@@ -7,7 +7,7 @@ import { ArrowLeft, LoaderCircle, Mail, ShieldCheck, Smartphone } from "lucide-r
 import { AuthHeading, authButton, GoogleButton, LiveError, OrDivider, PasswordField, PasswordRules, PlanChip, SubmitButton, TextField } from "@/components/auth/auth-ui"
 import { IconBadge } from "@/components/site/status-card"
 import { authErrorField, authErrorKey, isEmail, passwordAccepted, safeNext, type AuthErrorKey } from "@/lib/auth-rules"
-import { pendingPlan, rememberPlan, startCheckout, type PendingPlan } from "@/lib/billing-client"
+import { clearPendingPlan, pendingPlan, rememberPlan, startCheckout, type PendingPlan } from "@/lib/billing-client"
 import { isBillingInterval, isPaidPlan } from "@/lib/billing/plans"
 import { getCurrentUser, signInWithEmail, signInWithGoogle, signUpWithEmail } from "@/lib/firebase-auth"
 import { trackGrowthEvent } from "@/lib/growth-engine"
@@ -40,9 +40,14 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
   useEffect(() => {
     const queryPlan = params?.get("plan")
     const interval = params?.get("interval")
+    // Sign-in is for an existing account: no plan chip there. A plan is only shown on
+    // sign-up when the visitor picked one on the pricing page (it is in the link); a
+    // plain "Get started" drops any plan left over from an earlier visit.
+    if (!signup) return setPlan(null)
     if (isPaidPlan(queryPlan) && isBillingInterval(interval)) rememberPlan({ plan: queryPlan, interval })
+    else clearPendingPlan()
     setPlan(pendingPlan())
-  }, [params])
+  }, [params, signup])
 
   // One check at load, so a sign-in made on this page is left to proceed().
   useEffect(() => {
@@ -80,7 +85,8 @@ export function AuthForm({ mode }: { mode: "signin" | "signup" }) {
         router.push(href(`/verify-email${search ? `?${search}` : ""}`))
         return true
       }
-      const pending = pendingPlan()
+      // Signing in to an existing account goes to the app, never straight to checkout.
+      const pending = signup ? pendingPlan() : null
       if (pending) await startCheckout(pending)
       else router.push(href(nextPath ?? (signup ? "/pricing" : "/app")))
       return true

@@ -78,13 +78,20 @@ export function cricketDataFormat(match: Pick<RawCricketMatch, "matchType" | "na
   return cricketFormat(series)
 }
 
-/** The side an innings label names. "Bangladesh,West Indies Inning 1" is Bangladesh's innings. */
+/**
+ * The side an innings label names, or null. A label naming both sides, "Pakistan A,Bangladesh
+ * A Inning 1", says nothing about which side batted: the source writes it for the side whose
+ * own name it did not use. sideInnings settles those.
+ */
 export function inningsSide(label: string | null | undefined, teams: string[]): number | null {
-  const name = (label ?? "").replace(/\s+innings?\s*\d*\s*$/i, "").split(",")[0].trim()
-  if (!name) return null
+  const name = labelName(label)
+  if (!name || name.includes(",")) return null
   const exact = teams.findIndex((team) => fold(team) === fold(name))
   return exact !== -1 ? exact : matchSide(name, teams)
 }
+
+const labelName = (label: string | null | undefined) => (label ?? "").replace(/\s+innings?\s*\d*\s*$/i, "").trim()
+const namesBoth = (label: string | null | undefined) => labelName(label).includes(",")
 
 const inningsNumber = (label: string | null | undefined) => Number((label ?? "").match(/innings?\s*(\d+)\s*$/i)?.[1]) || 1
 
@@ -96,15 +103,64 @@ function inningsOf(row: RawCricketScore): Innings | null {
   return { runs, wickets, overs }
 }
 
-/** Each side's innings in batting order. A label that fits neither side is left out. */
-export function sideInnings(match: Pick<RawCricketMatch, "score">, teams: string[]): Innings[][] {
-  const found: { number: number; at: number; innings: Innings }[][] = teams.map(() => [])
+interface PlacedInnings {
+  number: number
+  at: number
+  innings: Innings
+  side: number | null
+}
+
+/**
+ * Whether totals agree with the state the source wrote: "Boland trail by 245 runs",
+ * "Knights lead by 12 runs", "Dolphins need 267 runs". Text saying none of these fits anything.
+ */
+export function stateFits(text: string | null | undefined, teams: string[], totals: number[]): boolean {
+  const said = text ?? ""
+  const gap = said.match(/^(.+?)\s+(trail|lead)s?\s+by\s+(\d+)\s+runs?/i)
+  const need = said.match(/^(.+?)\s+needs?\s+(\d+)\s+(?:more\s+)?runs?/i)
+  const found = gap ?? need
+  if (!found) return true
+  const side = matchSide(found[1], teams)
+  if (side === null) return true
+  const other = 1 - side
+  if (gap) return (gap[2].toLowerCase() === "lead" ? totals[side] - totals[other] : totals[other] - totals[side]) === Number(gap[3])
+  return totals[other] - totals[side] + 1 === Number(found[2])
+}
+
+/**
+ * Each side's innings in batting order. Innings under a label naming both sides go to the
+ * side that can have them: a side bats each innings number once and at most twice. When
+ * more than one split is possible, the one agreeing with the stated state of play wins, then
+ * the one where sides take turns, as they do unless the follow-on is enforced. A label that
+ * fits neither side is left out.
+ */
+export function sideInnings(match: Pick<RawCricketMatch, "score" | "status">, teams: string[]): Innings[][] {
+  const rows: PlacedInnings[] = []
   ;(match.score ?? []).forEach((row, at) => {
-    const side = inningsSide(row.inning, teams)
     const innings = inningsOf(row)
-    if (side !== null && innings) found[side].push({ number: inningsNumber(row.inning), at, innings })
+    if (!innings) return
+    const side = inningsSide(row.inning, teams)
+    if (side !== null || (namesBoth(row.inning) && teams.length === 2)) rows.push({ number: inningsNumber(row.inning), at, innings, side })
   })
-  return found.map((list) => list.sort((a, b) => a.number - b.number || a.at - b.at).map((item) => item.innings))
+  const open = rows.filter((row) => row.side === null)
+  let placed = rows.filter((row) => row.side !== null)
+  if (open.length > 0 && open.length <= 6) {
+    const splits: PlacedInnings[][] = []
+    for (let mask = 0; mask < 1 << open.length; mask++) {
+      const split = [...placed, ...open.map((row, index) => ({ ...row, side: (mask >> index) & 1 }))]
+      const valid = [0, 1].every((side) => {
+        const numbers = split.filter((row) => row.side === side).map((row) => row.number)
+        return numbers.length <= 2 && new Set(numbers).size === numbers.length
+      })
+      if (valid) splits.push(split)
+    }
+    const totals = (split: PlacedInnings[]) => [0, 1].map((side) => split.filter((row) => row.side === side).reduce((sum, row) => sum + row.innings.runs, 0))
+    const agreeing = splits.filter((split) => stateFits(match.status, teams, totals(split)))
+    const turns = (split: PlacedInnings[]) => [...split].sort((a, b) => a.at - b.at).reduce((count, row, index, list) => count + (index > 0 && list[index - 1].side !== row.side ? 1 : 0), 0)
+    const best = (agreeing.length ? agreeing : splits).sort((a, b) => turns(b) - turns(a))[0]
+    if (best) placed = best
+  }
+  return teams.map((_, side) => placed.filter((row) => row.side === side).sort((a, b) => a.number - b.number || a.at - b.at).map((row) => row.innings))
 }
 
 const TOSS = /(?:^|[-:]\s*)([^-:]+?)\s+(?:opt|opts|opted|elect|elects|elected|chose|choose|chooses)\s+to\s+(bat|bowl|field)\b/i

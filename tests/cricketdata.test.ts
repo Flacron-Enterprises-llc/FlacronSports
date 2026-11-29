@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("@/lib/firebase-admin", () => ({ getAdminAuth: () => null, getAdminDb: () => null }))
 
-import { cricketDataEvent, inningsSide, mergeCricketData, readCricketDataMatch, sameSides, teamKey, usableMatches, type CricketDataMatch, type RawCricketMatch } from "@/lib/sports/adapters/cricketdata"
+import { cricketDataEvent, inningsSide, mergeCricketData, sideInnings, readCricketDataMatch, sameSides, teamKey, usableMatches, type CricketDataMatch, type RawCricketMatch } from "@/lib/sports/adapters/cricketdata"
 import { afterAnswer, budgetDecision, dailyHits, fetchCurrentMatches, keepMatches, pagesFor, runsPerDay, type CricketBudget } from "@/lib/sports/cricketdata"
 import { clearFeedCache, getEvent, getEvents, refreshCricketData } from "@/lib/sports/service"
 import type { EventScore, Innings, SportEvent } from "@/lib/sports/types"
@@ -92,11 +92,29 @@ describe("every match in the saved answer", () => {
 })
 
 describe("innings labels", () => {
-  it("gives a comma label to the first side it names", () => {
-    expect(inningsSide("Bangladesh,West Indies Inning 1", ["Bangladesh", "West Indies"])).toBe(0)
-    expect(inningsSide("Zimbabwe A,Ireland A Inning 1", ["Zimbabwe A", "Ireland A"])).toBe(0)
+  it("reads a side from its own name, never from a label naming both", () => {
+    expect(inningsSide("Bangladesh,West Indies Inning 1", ["Bangladesh", "West Indies"])).toBeNull()
     expect(inningsSide("west indies Inning 2", ["Bangladesh", "West Indies"])).toBe(1)
     expect(inningsSide("afghanistan u19 Inning 1", ["Bangladesh U19", "Afghanistan U19"])).toBe(1)
+  })
+
+  const inn = (inning: string, r: number, w = 10) => ({ inning, r, w, o: 20 })
+  const runs = (sides: { runs: number }[][]) => sides.map((list) => list.map((item) => item.runs))
+
+  it("gives a label naming both sides to the side that has not batted that innings, whichever it names first", () => {
+    // Seen 2026-11-29: the first side named had already batted.
+    expect(runs(sideInnings({ score: [inn("andaman admirals Inning 1", 150), inn("Andaman Admirals,Bihar Rising Inning 1", 120, 4)] }, ["Andaman Admirals", "Bihar Rising"]))).toEqual([[150], [120]])
+    expect(runs(sideInnings({ score: [inn("bangladesh a Inning 1", 210), inn("Pakistan A,Bangladesh A Inning 1", 98, 3)] }, ["Pakistan A", "Bangladesh A"]))).toEqual([[98], [210]])
+  })
+
+  it("splits a four-day match with both-sides labels and checks it against the target", () => {
+    const score = [inn("warriors Inning 1", 288), inn("Warriors,Dolphins Inning 1", 145), inn("warriors Inning 2", 150), inn("Warriors,Dolphins Inning 2", 27, 0)]
+    expect(runs(sideInnings({ score, status: "Day 3: Stumps - Dolphins need 267 runs" }, ["Warriors", "Dolphins"]))).toEqual([[288, 150], [145, 27]])
+  })
+
+  it("finds an enforced follow-on from the deficit", () => {
+    const score = [inn("knights Inning 1", 603, 9), inn("Knights,Boland Inning 1", 320), inn("Knights,Boland Inning 2", 38, 1)]
+    expect(runs(sideInnings({ score, status: "Day 3: Stumps - Boland trail by 245 runs" }, ["Boland", "Knights"]))).toEqual([[320, 38], [603]])
   })
 
   it("proves the comma rule with the trail and lead figures", () => {

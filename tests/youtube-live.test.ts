@@ -25,6 +25,11 @@ describe("naming a side", () => {
     expect(namesSide("Atletico Madrid v Getafe", "Real Madrid")).toBe(false)
     expect(namesSide("India Women U19 v England Women U19", "India")).toBe(true)
     expect(namesSide("Highlights: Arsenal", "")).toBe(false)
+    // Seen on 2026-11-29: titles shorten the name the feed uses.
+    expect(namesSide("Matchday EN VIVO - Vélez vs. Independiente - Cuartos de final", "Velez Sarsfield")).toBe(true)
+    expect(namesSide("LIVE | LEVALLOIS PARIS Saint Cloud vs. Fenerbahçe Medicana ISTANBUL", "Levallois Paris Saint-Cloud")).toBe(true)
+    expect(namesSide("Manchester United vs Liverpool", "Manchester City")).toBe(false)
+    expect(namesSide("Real Betis vs Sevilla", "Real Madrid")).toBe(false)
   })
 })
 

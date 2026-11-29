@@ -187,12 +187,21 @@ export function nameWords(name: string): string[] {
     .filter((word) => word && !FILLER.has(word))
 }
 
-/** The side's words appear together and in order in the title. "Real Madrid" is not "Madrid". */
+/** First words that several clubs share, so alone they never name one. */
+const SHARED_FIRST = new Set(["real", "atletico", "athletic", "atlético", "deportivo", "sporting", "racing", "union", "united", "city", "inter", "olympique", "dynamo", "dinamo", "manchester", "red", "new", "san", "santa", "st", "saint", "royal", "young", "universidad", "club", "cs", "ca", "ud", "sd", "rc", "fk", "sk", "nk", "hc", "vc", "kk"])
+
+/**
+ * The side's words together and in order in the title, or, for a longer name, its first word
+ * when that word is the club's own: titles write "Vélez" for "Velez Sarsfield". A shared first
+ * word such as "Real" never counts alone, so "Real Madrid" is not found in "Atletico Madrid".
+ */
 export function namesSide(title: string, side: string): boolean {
   const words = nameWords(side)
   if (words.length === 0) return false
   const text = ` ${nameWords(title).join(" ")} `
-  return text.includes(` ${words.join(" ")} `)
+  if (text.includes(` ${words.join(" ")} `)) return true
+  const [first] = words
+  return words.length > 1 && first.length >= 4 && !SHARED_FIRST.has(first) && text.includes(` ${first} `)
 }
 
 const startOf = (stream: Pick<LiveStreamRecord, "scheduledStartUTC" | "actualStartUTC">) => Date.parse(stream.actualStartUTC ?? stream.scheduledStartUTC ?? "")

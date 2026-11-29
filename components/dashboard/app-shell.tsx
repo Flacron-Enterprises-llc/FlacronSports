@@ -110,10 +110,10 @@ function Sidebar({ path, onClose }: { path: string; onClose?: () => void }) {
             <ul className="space-y-0.5">
               {group.items.map(({ to, label, icon: Icon }) => (
                 <li key={to}>
-                  <Link data-tour={to} href={href(to)} onClick={onClose} aria-current={isCurrent(to, path) ? "page" : undefined} className="fs-side-link relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors duration-150">
+                  <NavLink data-tour={to} href={href(to)} onClick={onClose} aria-current={isCurrent(to, path) ? "page" : undefined} className="fs-side-link relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors duration-150">
                     <Icon aria-hidden className="size-[17px] shrink-0" />
                     <span className="min-w-0 flex-1 truncate">{label}</span>
-                  </Link>
+                  </NavLink>
                 </li>
               ))}
             </ul>
@@ -187,11 +187,11 @@ function MobileTabs({ path }: { path: string }) {
           const active = isCurrent(to, path)
           return (
             <li key={to}>
-              <Link data-tour={to} href={href(to)} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] font-medium leading-tight transition-colors", active ? "text-hot-text" : "text-ink-2")}>
+              <NavLink data-tour={to} href={href(to)} aria-current={active ? "page" : undefined} className={cn("relative flex min-h-14 flex-col items-center justify-center gap-0.5 px-0.5 text-center text-[11px] font-medium leading-tight transition-colors", active ? "text-hot-text" : "text-ink-2")}>
                 <span aria-hidden className={cn("absolute inset-x-5 top-0 h-0.5 rounded-b-full bg-orange transition-transform duration-300 [transition-timing-function:var(--ease)]", active ? "scale-x-100" : "scale-x-0")} />
                 <Icon aria-hidden className="size-5" />
                 {label}
-              </Link>
+              </NavLink>
             </li>
           )
         })}
@@ -455,6 +455,18 @@ function MemberFrame({ path, children }: { path: string; children: React.ReactNo
 }
 
 /** Every product route needs a signed-in, verified account. Plans are enforced by the API. */
+
+/**
+ * A menu link that loads its page when the member points at it or touches it, not as soon
+ * as it is on screen: the menu lists a dozen pages, and loading all of them on every visit
+ * slowed the page the member actually opened.
+ */
+function NavLink({ href, ...props }: React.ComponentProps<typeof Link> & { href: string }) {
+  const router = useRouter()
+  const warm = () => router.prefetch(href)
+  return <Link href={href} prefetch={false} onMouseEnter={warm} onTouchStart={warm} onFocus={warm} {...props} />
+}
+
 export function AppShell({ children, community }: { children: React.ReactNode; community: boolean }) {
   const { t, href } = useLocale()
   const router = useRouter()

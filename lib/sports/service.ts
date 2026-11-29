@@ -346,8 +346,10 @@ export async function refreshCricketData(now: Date = new Date(), fetcher: typeof
     const teams = match.teams ?? []
     const counts = sideInnings(match, teams).map((list) => list.length)
     const odd = labels.some((label) => label.includes(",")) || counts.some((count) => count > 2) || (labels.length >= 2 && counts.includes(0))
-    return odd ? [`${teams.join(" v ")}: ${labels.join(" | ")}`] : []
-  }).slice(0, 10)
+    const rows = (match.score ?? []).map((row) => `${row.inning ?? ""}=${row.r ?? "?"}/${row.w ?? "?"}`)
+    // Two-innings games first: they are where a misplaced innings is hardest to spot.
+    return odd ? [{ many: labels.length > 2, line: `${teams.join(" v ")} [${match.status ?? ""}]: ${rows.join(" | ")}` }] : []
+  }).sort((a, b) => Number(b.many) - Number(a.many)).slice(0, 25).map((item) => item.line)
   return { matches: answer.matches.length, pages, complete, stored: data.matches.length, hitsToday: budget.hitsToday, hitsLimit: budget.hitsLimit, stopped: budget.stopped, ...(oddInnings.length ? { oddInnings } : {}) }
 }
 

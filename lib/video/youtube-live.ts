@@ -259,7 +259,8 @@ export function matchStream(stream: Pick<LiveStreamRecord, "title" | "scheduledS
   if (!Number.isFinite(start)) return { matchId: null, note: "no start time" }
   const named = events.filter((event) => event.participants.length === 2 && event.participants.every((side) => side.name && side.name !== "TBD" && namesSide(stream.title, side.name)))
   if (named.length === 0) return { matchId: null, note: "no game names both sides" }
-  const timed = named.filter((event) => opensWithin(event, start))
+  // A match over several days is listed under each of its days: one game, however often listed.
+  const timed = [...new Map(named.filter((event) => opensWithin(event, start)).map((event) => [event.id, event])).values()]
   if (timed.length === 0) return { matchId: null, note: "sides match but the start time does not" }
   if (timed.length > 1) return { matchId: null, note: "more than one game fits" }
   return { matchId: timed[0].id, note: "both sides and start time match" }

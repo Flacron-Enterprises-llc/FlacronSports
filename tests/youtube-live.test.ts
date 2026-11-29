@@ -105,6 +105,8 @@ describe("games over several days", () => {
 
   it("ties each morning's stream to a match still being played", () => {
     expect(matchStream(day4, [fourDay("live")]).matchId).toBe("cd-1")
+    // Listed under each of the days the job reads.
+    expect(matchStream(day4, [fourDay("live"), fourDay("live"), fourDay("live")]).matchId).toBe("cd-1")
   })
 
   it("does not tie a stream to a finished match, or past its last day", () => {

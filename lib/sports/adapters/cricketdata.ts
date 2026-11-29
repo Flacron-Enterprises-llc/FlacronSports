@@ -65,12 +65,16 @@ export function nameParts(name: string | null | undefined): NameParts {
   }
 }
 
+/** Domestic two-innings competitions, which are first-class, not Tests. */
+const DOMESTIC_FIRST_CLASS = /\b(?:four[- ]day|4[- ]day|first[- ]class|1st[- ]class|county championship|sheffield shield|plunket shield|ranji trophy|quaid[- ]e[- ]azam|duleep trophy|irani|logan cup|intercontinental cup)\b/i
+
 /** An unofficial Test is an A-team first-class match, two innings over four days. */
 export function cricketDataFormat(match: Pick<RawCricketMatch, "matchType" | "name">): CricketFormat | null {
   const { label, series } = nameParts(match.name)
   const type = (match.matchType ?? "").toLowerCase()
   const said = label ?? ""
-  if (type === "test" || /\btest\b/i.test(said)) return /unofficial/i.test(said) ? "first-class" : "test"
+  // The source types every two-innings match "test", domestic four-day games included.
+  if (type === "test" || /\btest\b/i.test(said)) return /unofficial/i.test(said) || DOMESTIC_FIRST_CLASS.test(series ?? "") ? "first-class" : "test"
   if (type === "odi") return "odi"
   if (type === "t20") return "t20"
   if (/\bodi\b/i.test(said)) return "odi"

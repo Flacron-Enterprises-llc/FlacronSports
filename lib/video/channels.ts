@@ -101,6 +101,22 @@ export const APPROVED_CHANNELS = new Set([
   "spflofficial", // Scottish Professional Football League
   "nwslsoccer", // National Women's Soccer League
   "ofcfootball", // Oceania Football Confederation
+  // Added 2026-11-29, same check: football rights holders and leagues that stream games live.
+  "cazetv", // CazéTV, Brazilian rights holder that streams its matches live on YouTube
+  "-saudiproleague", // Saudi Pro League
+  "kleague", // K League
+  "thaileagueofficial", // Thai League
+  "indianfootball", // All India Football Federation: I-League, Indian Women's League
+  "barclayswsl", // Women's Super League
+  "ligaf_oficial", // Liga F, Spain's women's league
+  "daznwomensfootball", // DAZN, UEFA Women's Champions League rights holder
+  "wgolazo", // CBS Sports, rights holder for its women's football games
+  "libertadores", // CONMEBOL Libertadores
+  "legacalcioserieb", // Lega B, Italy's Serie B
+  "kingsleagueofficial", // Kings League, which streams every game live
+  "kingsleagueit", // Kings League Italy
+  "_kingsworld", // Kings World Cup
+  "ballerleagueuk", // Baller League UK, which streams every game live
   // American football
   "theufl", // United Football League
   // Combat sports

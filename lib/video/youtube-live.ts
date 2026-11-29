@@ -270,7 +270,7 @@ export function matchStream(stream: Pick<LiveStreamRecord, "title" | "scheduledS
  * Build-up, preview, reaction and press shows name both sides and go live near kick-off, but
  * a member who presses play expects the game itself. A person can still approve one.
  */
-const SHOW_WORDS = /\b(?:build[- ]?up|pre[- ]?(?:match|game|race|fight|show)|post[- ]?(?:match|game|race|fight)|preview|reaction|react|press conference|presser|watch[- ]?along|countdown|warm[- ]?ups?|analysis|fan ?zone|podcast|weigh[- ]?ins?|media day|open workout|draw)\b/i
+const SHOW_WORDS = /\b(?:build[- ]?up|pre[- ]?(?:match|game|race|fight|show)|post[- ]?(?:match|game|race|fight)|preview|reaction|react|press conference|presser|watch[- ]?along|countdown|warm[- ]?ups?|analysis|fan ?zone|podcast|weigh[- ]?ins?|media day|open workout|draw|pr[ée][- ]?jogo|p[óo]s[- ]?jogo|coletiva|pr[ée]via|pre[- ]?partido|post[- ]?partido|pospartido|rueda de prensa|conferencia de prensa|an[áa]lisis)(?![\p{L}\d])/iu
 export const aboutTheGame = (title: string): boolean => SHOW_WORDS.test(title)
 
 /** A person's decision always wins over the rule. */

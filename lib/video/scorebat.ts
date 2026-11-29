@@ -217,7 +217,7 @@ export async function refreshLiveClips(now: number = Date.now()): Promise<string
     const linked = clips.length > 0 ? linkClips(clips, await gamesAround(clips), (snapshot?.data as StoredClip[] | undefined) ?? []) : []
     await writeSnapshot(LIVE_KEY, linked, now)
     memory = null
-    return `stored_${linked.length} ${JSON.stringify(shape)}`
+    return `stored_${linked.length} ${JSON.stringify({ ...shape, tied: linked.filter((clip) => clip.matchId).length })}`
   } catch {
     return "failed"
   }

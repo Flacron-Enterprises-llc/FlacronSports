@@ -90,11 +90,11 @@ describe("reading a video", () => {
 })
 
 describe("shows about a game", () => {
-  it.each(["Everton vs Liverpool | LIVE Merseyside Derby Build-Up!", "PRE-MATCH LIVE | CAGLIARI-MILAN | Serie A", "Forge FC vs Cavalry FC post-match press conference", "Usyk vs Fury weigh-in LIVE"])("is not shown as the game: %s", (title) => {
+  it.each(["Everton vs Liverpool | LIVE Merseyside Derby Build-Up!", "PRE-MATCH LIVE | CAGLIARI-MILAN | Serie A", "Forge FC vs Cavalry FC post-match press conference", "Usyk vs Fury weigh-in LIVE", "PRÉ-JOGO: FLAMENGO X PALMEIRAS AO VIVO", "Previa Real Madrid vs Barcelona EN VIVO", "Rueda de prensa tras el partido"])("is not shown as the game: %s", (title) => {
     expect(aboutTheGame(title)).toBe(true)
   })
 
-  it.each(["Live | Abu Dhabi Knight Riders vs Sharjah Warriorz | Match 11", "Scotland v Argentina | LIVE STREAM", "Forge FC vs Cavalry FC LIVE"])("is the game: %s", (title) => {
+  it.each(["Live | Abu Dhabi Knight Riders vs Sharjah Warriorz | Match 11", "Scotland v Argentina | LIVE STREAM", "Forge FC vs Cavalry FC LIVE", "FLAMENGO X PALMEIRAS | BRASILEIRÃO 2026 | AO VIVO", "Previews are not games"])("is the game: %s", (title) => {
     expect(aboutTheGame(title)).toBe(false)
   })
 })

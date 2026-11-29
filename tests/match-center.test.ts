@@ -180,6 +180,9 @@ describe("stale match data", () => {
     expect(isStaleUpdate("live", "2026-11-06T11:58:00Z", now)).toBe(false)
     expect(isStaleUpdate("finished", "2026-11-01T00:00:00Z", now)).toBe(false)
     expect(isStaleUpdate("live", null, now)).toBe(false)
+    // A live cricket feed moves an over at a time.
+    expect(isStaleUpdate("live", "2026-11-06T11:50:00Z", now, "cricket")).toBe(false)
+    expect(isStaleUpdate("live", "2026-11-06T11:40:00Z", now, "cricket")).toBe(true)
   })
 })
 

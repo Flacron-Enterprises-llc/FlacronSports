@@ -305,9 +305,13 @@ const LIVE_STALE_MS = 5 * 60_000
 const UPCOMING_STALE_MS = 3 * 3_600_000
 
 /** A finished game does not change, so only a game still moving can read as out of date. */
-export function isStaleUpdate(status: EventStatus, updatedAt: string | null | undefined, now: number): boolean {
+/** Sports whose live feed moves in larger steps: an over, a session or a lap block, not a minute. */
+const SLOW_LIVE: ReadonlySet<string> = new Set(["cricket", "motorsport"])
+const SLOW_LIVE_STALE_MS = 15 * 60_000
+
+export function isStaleUpdate(status: EventStatus, updatedAt: string | null | undefined, now: number, sportId?: string): boolean {
   if (!updatedAt) return false
   const age = now - Date.parse(updatedAt)
-  if (status === "live") return age > LIVE_STALE_MS
+  if (status === "live") return age > (sportId && SLOW_LIVE.has(sportId) ? SLOW_LIVE_STALE_MS : LIVE_STALE_MS)
   return (status === "scheduled" || status === "interrupted") && age > UPCOMING_STALE_MS
 }

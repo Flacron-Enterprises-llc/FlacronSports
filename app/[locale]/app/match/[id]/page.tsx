@@ -86,7 +86,7 @@ export default async function MatchPage({ params }: Props) {
   const hasResultPanel = event.score.kind !== "none" && event.score.kind !== "team"
   const lineTable = lineScore(event, t)
   const teamDuel = duel && event.participantType === "team"
-  const stale = isStaleUpdate(event.status, event.sourceUpdatedAt, Date.now())
+  const stale = isStaleUpdate(event.status, event.sourceUpdatedAt, Date.now(), event.sportId)
   const [home, away] = event.participants
   const sideNames = { home: home?.name ?? "", away: away?.name ?? "" }
   const { details } = event

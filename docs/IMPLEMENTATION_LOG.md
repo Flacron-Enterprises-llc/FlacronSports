@@ -77,6 +77,11 @@ Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeS
 
 - CricketData sweep: `pages: 3, complete: true, matches: 68` in the job log.
 - `fs_tz` cookie set for a paying member.
+- YouTube job, 2026-11-29 00:04 UTC: 83 of 84 approved channels resolved (`laligaeasports` no longer exists under that handle), 42 streams read, 4 live, 2 shown on games, 10 waiting for review. Shown: Six Nations' own channel streaming Scotland v Argentina and France v South Africa (Nations Championship).
+- Match page shows "Official live stream · Starts …". From Pakistan it says the broadcaster does not allow the stream in this country, from YouTube's own region list, and offers no play button.
+- `/app/live` answers 307 to the Live tab.
+- Team page Upcoming: one provider call failed during a deploy and the section was missing; the page said the list may be incomplete. Now falls back to the provider's second version (`3008074`).
+- Later commits: `5da84dd` lease released on deploy, `9679695` job log lists waiting streams, `3008074` times in the member's zone from first paint, `86c33a8` short club names in stream titles.
 
 ### Still open
 

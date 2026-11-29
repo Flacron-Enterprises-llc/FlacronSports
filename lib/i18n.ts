@@ -279,7 +279,7 @@ const en = {
     title: "Your account", plan: "Plan", renews: "Renews on", ends: "Access ends on", cancel: "Cancel at period end",
     undo: "Keep my subscription", manage: "Invoices and payment method", choose: "Choose a plan", signOut: "Sign out",
     pastDue: "Your last payment failed. Update your payment method to keep paid access.",
-    canceled: "Your plan will end at the close of the current period.", checkoutCanceled: "Checkout was canceled. You have not been charged.",
+    canceled: "Your plan will end at the close of the current period.", checkoutCanceled: "Checkout was canceled. You have not been charged.", includedAccess: "Included with your account. There is no subscription to manage.",
     failed: "That did not work. Please try again.", confirmCancel: "Cancel at the end of your paid period?", changePlan: "Change plan", confirmChange: "Change your plan now? The difference is prorated on your next invoice.", changed: "Plan change requested. It appears here once it is confirmed.",
   },
   paid: {
@@ -961,7 +961,7 @@ const fr: Dictionary = {
     title: "Votre compte", plan: "Offre", renews: "Renouvellement le", ends: "Accès jusqu'au", cancel: "Annuler à la fin de la période",
     undo: "Conserver mon abonnement", manage: "Factures et moyen de paiement", choose: "Choisir une offre", signOut: "Se déconnecter",
     pastDue: "Votre dernier paiement a échoué. Mettez à jour votre moyen de paiement pour conserver l'accès.",
-    canceled: "Votre offre prendra fin à la clôture de la période en cours.", checkoutCanceled: "Le paiement a été annulé. Vous n'avez pas été débité.",
+    canceled: "Votre offre prendra fin à la clôture de la période en cours.", checkoutCanceled: "Le paiement a été annulé. Vous n'avez pas été débité.", includedAccess: "Inclus avec votre compte. Aucun abonnement à gérer.",
     failed: "Cela n'a pas fonctionné. Veuillez réessayer.", confirmCancel: "Annuler à la fin de votre période payée ?", changePlan: "Changer d'offre", confirmChange: "Changer d'offre maintenant ? La différence est calculée au prorata sur votre prochaine facture.", changed: "Changement demandé. Il apparaîtra ici dès sa confirmation.",
   },
   paid: {

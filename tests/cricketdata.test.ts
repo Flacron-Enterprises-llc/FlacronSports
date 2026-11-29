@@ -351,7 +351,7 @@ describe("the scheduled refresh", () => {
     const fetcher = vi.fn(answer)
     const result = await refreshCricketData(new Date(AT), fetcher)
     expect(result).toMatchObject({ matches: 25, hitsToday: 58, hitsLimit: 100, stopped: false })
-    expect(await refreshCricketData(new Date(AT + 60_000), fetcher)).toEqual({ skipped: "spacing" })
+    expect(await refreshCricketData(new Date(AT + 60_000), fetcher)).toMatchObject({ skipped: "spacing" })
     expect(fetcher).toHaveBeenCalledTimes(1)
 
     const feed = await getEvents({ date: "2026-11-07", sport: "cricket" })
@@ -371,7 +371,7 @@ describe("the scheduled refresh", () => {
     expect(failure).toBeInstanceOf(Error)
     expect((failure as Error).message).not.toContain(KEY)
     expect((failure as Error).message).not.toMatch(/http/)
-    expect(await refreshCricketData(new Date(AT + 60_000), fetcher as typeof fetch)).toEqual({ skipped: "spacing" })
+    expect(await refreshCricketData(new Date(AT + 60_000), fetcher as typeof fetch)).toMatchObject({ skipped: "spacing" })
   })
 
   it("stops for the day when the source refuses on its limit", async () => {

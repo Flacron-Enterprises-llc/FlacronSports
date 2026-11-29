@@ -299,7 +299,10 @@ export async function refreshCricketData(now: Date = new Date(), fetcher: typeof
   if (!key) return { skipped: "not_configured" }
   const saved = ((await readSnapshot(CRICKET_BUDGET_PATH))?.data ?? memory.get(CRICKET_BUDGET_PATH)?.data) as CricketBudget | undefined
   const decision = budgetDecision(saved, now, runsPerDay(dailyHits(), saved?.pages))
-  if (!decision.call) return { skipped: decision.reason }
+  if (!decision.call) {
+    const { used, lastAt, day, hitsToday } = decision.budget
+    return { skipped: decision.reason, used, runs: runsPerDay(dailyHits(), saved?.pages), day, lastAt: lastAt ? new Date(lastAt).toISOString() : null, hitsToday }
+  }
   const saveBudget = async (budget: CricketBudget) => {
     remember(CRICKET_BUDGET_PATH, budget, now.getTime())
     await writeSnapshot(CRICKET_BUDGET_PATH, budget, now.getTime())

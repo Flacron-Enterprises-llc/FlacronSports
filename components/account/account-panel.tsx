@@ -73,6 +73,8 @@ export function AccountPanel() {
   }
 
   const paid = access !== null && access.plan !== "none"
+  // Staff access gives a plan with no subscription behind it; a day pass has its own notice.
+  const included = access !== null && access.plan === "none" && plan !== "none" && !dayPassEnd
   const limit = PLANS[plan].favoritesLimit
   const rooms = PLANS[plan].privateRooms
 
@@ -85,8 +87,9 @@ export function AccountPanel() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel className="flex flex-col" title={t.account.plan} icon={<CreditCard aria-hidden />} actions={access && access.plan !== "none" ? <StatusChip access={access} /> : undefined}>
-          {access ? <p className="font-display text-[2rem] font-bold leading-none text-ink">{access.plan === "none" ? t.paywall.noPlan : PLANS[access.plan].name}</p> : !loaded ? <Skeleton className="h-8 w-32" /> : null}
+          {access ? <p className="font-display text-[2rem] font-bold leading-none text-ink">{access.plan !== "none" ? PLANS[access.plan].name : included ? PLANS[plan].name : t.paywall.noPlan}</p> : !loaded ? <Skeleton className="h-8 w-32" /> : null}
           <p className="mt-2 truncate text-sm text-ink-2">{user?.email}</p>
+          {included && <p className="mt-1 text-sm text-ink-2">{t.account.includedAccess}</p>}
           {paid && access.currentPeriodEnd && <p className="mt-1 text-sm text-ink-2">{access.cancelAtPeriodEnd ? t.account.ends : t.account.renews} {date(access.currentPeriodEnd)}</p>}
           {paid && access.interval && <p className="mt-1 text-sm text-ink-2">{t.pricing[access.interval]}</p>}
           <div className="mt-auto flex flex-wrap gap-2 pt-4">
@@ -95,7 +98,7 @@ export function AccountPanel() {
                 <button type="button" disabled={busy} onClick={portal} className={btn("navy")}><ExternalLink aria-hidden className="size-4" />{t.account.manage}</button>
                 <button type="button" disabled={busy} onClick={() => setCancel(access.cancelAtPeriodEnd)} className={btn("outline")}>{access.cancelAtPeriodEnd ? t.account.undo : t.account.cancel}</button>
               </>
-            ) : loaded ? (
+            ) : loaded && !included ? (
               <Link href={href("/app/billing#plans")} data-fcge-upgrade="any" className={btn("primary")}><Sparkles aria-hidden className="size-4" />{t.account.choose}</Link>
             ) : null}
           </div>

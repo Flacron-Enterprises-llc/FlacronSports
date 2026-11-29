@@ -265,11 +265,19 @@ export function matchStream(stream: Pick<LiveStreamRecord, "title" | "scheduledS
   return { matchId: timed[0].id, note: "both sides and start time match" }
 }
 
+/**
+ * Build-up, preview, reaction and press shows name both sides and go live near kick-off, but
+ * a member who presses play expects the game itself. A person can still approve one.
+ */
+const SHOW_WORDS = /\b(?:build[- ]?up|pre[- ]?(?:match|game|race|fight|show)|post[- ]?(?:match|game|race|fight)|preview|reaction|react|press conference|presser|watch[- ]?along|countdown|warm[- ]?ups?|analysis|fan ?zone|podcast|weigh[- ]?ins?|media day|open workout|draw)\b/i
+export const aboutTheGame = (title: string): boolean => SHOW_WORDS.test(title)
+
 /** A person's decision always wins over the rule. */
 export function decide(record: Omit<LiveStreamRecord, "matchId" | "decision" | "note">, events: SportEvent[], review: StreamReview | undefined): LiveStreamRecord {
   if (review?.decision === "rejected") return { ...record, matchId: review.matchId, decision: "rejected", note: `rejected: ${review.reason}` }
   if (review?.decision === "approved") return { ...record, matchId: review.matchId, decision: "approved", note: `approved: ${review.reason}` }
   if (!record.embeddable) return { ...record, matchId: null, decision: "pending", note: "the owner does not allow embedding" }
+  if (aboutTheGame(record.title)) return { ...record, matchId: null, decision: "pending", note: "a show about the game, not the game" }
   const { matchId, note } = matchStream(record, events)
   return { ...record, matchId, decision: matchId ? "auto" : "pending", note }
 }

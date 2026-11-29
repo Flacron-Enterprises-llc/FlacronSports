@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { channelsForRun, decide, matchStream, namesSide, playsIn, readVideo, showable, sweep, type ChannelInfo, type LiveStreamRecord, type VideoItem } from "@/lib/video/youtube-live"
+import { aboutTheGame, channelsForRun, decide, matchStream, namesSide, playsIn, readVideo, showable, sweep, type ChannelInfo, type LiveStreamRecord, type VideoItem } from "@/lib/video/youtube-live"
 import type { SportEvent } from "@/lib/sports/types"
 
 const KEY = "test-youtube-key-000"
@@ -86,6 +86,16 @@ describe("reading a video", () => {
     const item: VideoItem = { id: "abcdefghijk", snippet: { title: "A vs B", liveBroadcastContent: "upcoming", channelTitle: "CPL" }, status: { embeddable: true, privacyStatus: "public" }, liveStreamingDetails: { scheduledStartTime: "2026-11-28T20:00:00Z" } }
     expect(readVideo(item, "cplsoccer", NOW)).toMatchObject({ state: "upcoming", embeddable: true, scheduledStartUTC: "2026-11-28T20:00:00Z" })
     expect(readVideo({ ...item, status: { embeddable: true, privacyStatus: "unlisted" } }, "cplsoccer", NOW)?.state).toBe("unavailable")
+  })
+})
+
+describe("shows about a game", () => {
+  it.each(["Everton vs Liverpool | LIVE Merseyside Derby Build-Up!", "PRE-MATCH LIVE | CAGLIARI-MILAN | Serie A", "Forge FC vs Cavalry FC post-match press conference", "Usyk vs Fury weigh-in LIVE"])("is not shown as the game: %s", (title) => {
+    expect(aboutTheGame(title)).toBe(true)
+  })
+
+  it.each(["Live | Abu Dhabi Knight Riders vs Sharjah Warriorz | Match 11", "Scotland v Argentina | LIVE STREAM", "Forge FC vs Cavalry FC LIVE"])("is the game: %s", (title) => {
+    expect(aboutTheGame(title)).toBe(false)
   })
 })
 

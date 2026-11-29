@@ -383,3 +383,16 @@ describe("audio summaries", () => {
     expect(speechLang("en")).toBe("en-US")
   })
 })
+
+describe("the race season in play", () => {
+  const weekend = (startUTC: string) => ({ key: startUTC, round: 1, name: "Grand Prix", venue: null, country: null, over: false, sessions: [{ id: startUTC, name: "Race", startUTC, dateOnly: false, status: "scheduled" as const }] })
+  const now = Date.parse("2026-11-29T12:00:00Z")
+
+  it("keeps this year's last races before next year's calendar", async () => {
+    const { seasonInPlay } = await import("@/lib/sports/service")
+    const next = { name: "2027", items: [weekend("2027-03-14T15:00:00Z")] }
+    const current = { name: "2026", items: [weekend("2026-11-01T15:00:00Z"), weekend("2026-11-29T16:00:00Z"), weekend("2026-12-06T13:00:00Z")] }
+    expect(seasonInPlay([next, current], now)?.name).toBe("2026")
+    expect(seasonInPlay([next, { name: "2026", items: [weekend("2026-11-01T15:00:00Z")] }], now)?.name).toBe("2027")
+  })
+})

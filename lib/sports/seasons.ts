@@ -120,7 +120,9 @@ export function raceWeekends(rows: RawEvent[], now: Date = new Date()): RaceWeek
       const sessions = sorted.map((raw, index): RaceSession => {
         const event: SportEvent = normalizeEvent(raw, "motorsport", now)
         const rest = shared ? names[index].slice(shared.length).trim() : names[index]
-        return { id: event.id, name: sorted.length > 1 ? rest || null : null, startUTC: event.scheduledStartUTC, dateOnly: event.dateOnly === true, status: event.status }
+        // The feed misspells some session names.
+        const label = rest.replace(/\bQualifing\b/gi, "Qualifying")
+        return { id: event.id, name: sorted.length > 1 ? label || null : null, startUTC: event.scheduledStartUTC, dateOnly: event.dateOnly === true, status: event.status }
       })
       return {
         key,

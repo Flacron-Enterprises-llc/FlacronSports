@@ -1309,6 +1309,17 @@ async function latestSeason(leagueId: string, current: string): Promise<string[]
   return [...new Set([first, current, ...(before ? [before] : [])])]
 }
 
+/**
+ * The season whose next session comes first. The feed names next year's season current
+ * before this year's last races are run, so the newest season alone would skip them.
+ * With nothing ahead in any season, the newest one.
+ */
+export function seasonInPlay<T extends { name: string; items: RaceWeekend[] }>(seasons: T[], now: number = Date.now()): T | null {
+  const nextOf = (season: T) => Math.min(...season.items.flatMap((weekend) => weekend.sessions.map((session) => Date.parse(session.startUTC ?? "")).filter((at) => Number.isFinite(at) && at >= now - 86_400_000)))
+  const ahead = seasons.filter((season) => Number.isFinite(nextOf(season))).sort((a, b) => nextOf(a) - nextOf(b))
+  return ahead[0] ?? seasons[0] ?? null
+}
+
 /** A series' sessions by race weekend. Results are not part of this view. */
 export async function getRaceSchedule(leagueId: string): Promise<RaceSchedule> {
   if (process.env.API_ORIGIN) {
@@ -1321,12 +1332,14 @@ export async function getRaceSchedule(leagueId: string): Promise<RaceSchedule> {
     const competition = league?.strLeague
     const rules = await coverageRules()
     if (league?.strSport !== "Motorsport" || !season || !competition || !eventAllowed(rules, { sportId: "motorsport", competition: { id: leagueId, name: competition, country: null } })) return seasonView("empty")
+    const found: { name: string; stale: boolean; items: RaceWeekend[] }[] = []
     for (const name of await latestSeason(leagueId, season)) {
       const { rows, stale } = await seasonRows(leagueId, name)
       const items = raceWeekends(rows)
-      if (items.length > 0) return { ...seasonView<RaceWeekend>(stale ? "stale" : "ok"), competition, season: name, items }
+      if (items.length > 0) found.push({ name, stale, items })
     }
-    return seasonView("empty")
+    const pick = seasonInPlay(found)
+    return pick ? { ...seasonView<RaceWeekend>(pick.stale ? "stale" : "ok"), competition, season: pick.name, items: pick.items } : seasonView("empty")
   } catch {
     return seasonView("unavailable")
   }

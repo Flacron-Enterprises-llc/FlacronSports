@@ -69,7 +69,7 @@ export default async function WatchPage({ params, searchParams }: LocaleParams &
     <Panel flush title={labels.live} icon={<Radio aria-hidden />} description={t.watch.liveNote}>
       {streams.length > 0 && (
         <div className="px-4 py-3.5 sm:px-5">
-          <StreamGrid streams={streams} href={href} label={t.watch.liveStream} officialLabel={t.watch.officialLive} />
+          <StreamGrid streams={streams} href={href} label={t.watch.liveStream} officialLabel={t.watch.officialLive} moreLabel={t.watch.moreStreams} />
           <p className="mt-3 text-[13px] leading-5 text-ink-2">{streams.some((item) => item.official) ? t.watch.officialStreamsNote : t.watch.streamNote}</p>
         </div>
       )}

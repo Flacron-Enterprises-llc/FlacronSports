@@ -57,9 +57,12 @@ export function ClipGrid({ clips, href, even, moreLabel }: { clips: Clip[]; href
 }
 
 /** Streams the video feed lists for a game on now. The note says no more than that. */
-export function StreamGrid({ streams, href, label, officialLabel = label }: { streams: LiveStream[]; href: Href; label: string; officialLabel?: string }) {
+/** Streams shown before "show all": a busy evening lists dozens, which buried the rest of the page on a phone. */
+const STREAMS_FIRST = 6
+
+export function StreamGrid({ streams, href, label, officialLabel = label, moreLabel }: { streams: LiveStream[]; href: Href; label: string; officialLabel?: string; moreLabel?: string }) {
   return (
-    <ul className={GRID_EVEN}>
+    <ShowMore first={STREAMS_FIRST} label={moreLabel} className={GRID_EVEN}>
       {streams.map((item) => (
         <li key={item.id} className={CARD}>
           {item.official
@@ -75,7 +78,7 @@ export function StreamGrid({ streams, href, label, officialLabel = label }: { st
           </div>
         </li>
       ))}
-    </ul>
+    </ShowMore>
   )
 }
 

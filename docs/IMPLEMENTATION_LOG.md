@@ -123,3 +123,9 @@ Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeS
 - The ScoreBat live-stream log now says how many streams are tied to a game. ScoreBat's lawful live streams are mostly smaller leagues (Bahrain, Armenia, Iraq, Azerbaijan on 2026-11-29). Top leagues have no lawful free stream, so the site shows their TV listings.
 - Cricket: a run is counted once the source answers, so ticks stopped by deploys no longer use up the daily share. When the labels contradict the stated deficit, the deficit decides which side a follow-on belongs to (Boland v Knights). The free plan allows about 20 four-page runs a day, so scores update roughly every 72 minutes. A paid CricketData plan is the fix for faster updates.
 - Billing: staff see the plan their access includes instead of "No plan".
+
+## 2026-12-18 — Twitch streams live
+
+- Twitch app "FlacronSport Live" created by the owner (2FA required). Credentials are in Secrets Manager `flacron-sport/production/twitch` ({client_id, client_secret}) and reach ECS through stack parameter `TwitchSecretArn` (change set on 2026-12-18; ImageTag cf0347c).
+- 15 official channels checked against Twitch's user list (name, description, partner status). The first tick resolved all 15.
+- The ScoreBat live list on the same tick held 64 streams, 42 of them tied to a game.

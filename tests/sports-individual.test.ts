@@ -351,6 +351,8 @@ describe("the feed", () => {
   beforeEach(() => {
     clearFeedCache()
     vi.useRealTimers()
+    // The fixtures are dated around this day; far from today the feed reads other sources.
+    vi.useFakeTimers({ now: new Date("2026-11-01T12:00:00Z"), toFake: ["Date"] })
   })
 
   it("never files one sport's record under another", async () => {

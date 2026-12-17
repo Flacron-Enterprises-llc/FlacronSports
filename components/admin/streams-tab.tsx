@@ -69,7 +69,7 @@ export function StreamsTab() {
               <span>· {copy.decisions[stream.decision]}</span>
               <span>· {stream.channelTitle}</span>
             </p>
-            <a href={`https://www.youtube.com/watch?v=${stream.videoId}`} target="_blank" rel="noreferrer" className="mt-1 block text-sm font-semibold text-ink underline-offset-2 hover:underline">{stream.title || stream.videoId}</a>
+            <a href={stream.handle.startsWith("twitch:") ? `https://www.twitch.tv/${stream.handle.slice(7)}` : `https://www.youtube.com/watch?v=${stream.videoId}`} target="_blank" rel="noreferrer" className="mt-1 block text-sm font-semibold text-ink underline-offset-2 hover:underline">{stream.title || stream.videoId}</a>
             <p className="mt-1 text-xs text-ink-2">
               {(stream.actualStartUTC ?? stream.scheduledStartUTC) && when((stream.actualStartUTC ?? stream.scheduledStartUTC) as string)}
               {!stream.embeddable && ` · ${copy.noEmbed}`}

@@ -119,7 +119,7 @@ function OfficialStream({ stream }: { stream: PublicStream }) {
         {stream.state === "upcoming" && stream.startUTC && <span className="text-xs font-medium text-ink-2">{t.watch.liveSoon.replace("{time}", "")}<LocalTime iso={stream.startUTC} mode="datetime" /></span>}
       </p>
       {stream.playable
-        ? <HighlightPlayer streamId={stream.videoId} live title={stream.title} thumbnailUrl={`https://i.ytimg.com/vi/${stream.videoId}/hqdefault.jpg`} channel={stream.channel} />
+        ? <HighlightPlayer streamId={stream.videoId} live title={stream.title} thumbnailUrl={stream.thumbnailUrl ?? `https://i.ytimg.com/vi/${stream.videoId}/hqdefault.jpg`} channel={stream.channel} />
         : <p className="rounded-lg bg-surface-muted px-3 py-2.5 text-sm text-ink-2">{t.watch.regionBlocked}</p>}
       <p className="mt-1.5 text-xs leading-5 text-ink-2">{t.watch.officialLiveNote.replace("{channel}", stream.channel)}</p>
     </div>

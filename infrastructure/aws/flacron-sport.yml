@@ -38,6 +38,10 @@ Parameters:
     Type: String
     Default: ""
     Description: Full ARN of flacron-sport/production/youtube. Empty leaves official live streams off.
+  TwitchSecretArn:
+    Type: String
+    Default: ""
+    Description: Full ARN of flacron-sport/production/twitch, a JSON secret with client_id and client_secret. Empty leaves Twitch streams off.
   AnthropicSecretArn:
     Type: String
     Default: ""
@@ -100,6 +104,7 @@ Conditions:
   HasAnthropicKey: !Not [!Equals [!Ref AnthropicSecretArn, ""]]
   HasCricketDataKey: !Not [!Equals [!Ref CricketDataSecretArn, ""]]
   HasYouTubeKey: !Not [!Equals [!Ref YouTubeSecretArn, ""]]
+  HasTwitchKey: !Not [!Equals [!Ref TwitchSecretArn, ""]]
 
 Resources:
   Repository:
@@ -264,6 +269,8 @@ Resources:
             - !If [HasAnthropicKey, { Name: ANTHROPIC_API_KEY, ValueFrom: !Ref AnthropicSecretArn }, !Ref AWS::NoValue]
             - !If [HasCricketDataKey, { Name: CRICKETDATA_API_KEY, ValueFrom: !Ref CricketDataSecretArn }, !Ref AWS::NoValue]
             - !If [HasYouTubeKey, { Name: YOUTUBE_API_KEY, ValueFrom: !Ref YouTubeSecretArn }, !Ref AWS::NoValue]
+            - !If [HasTwitchKey, { Name: TWITCH_CLIENT_ID, ValueFrom: !Sub "${TwitchSecretArn}:client_id::" }, !Ref AWS::NoValue]
+            - !If [HasTwitchKey, { Name: TWITCH_CLIENT_SECRET, ValueFrom: !Sub "${TwitchSecretArn}:client_secret::" }, !Ref AWS::NoValue]
             - { Name: FIREBASE_ADMIN_PROJECT_ID, ValueFrom: !Sub "${FirebaseSecretArn}:project_id::" }
             - { Name: FIREBASE_ADMIN_CLIENT_EMAIL, ValueFrom: !Sub "${FirebaseSecretArn}:client_email::" }
             - { Name: FIREBASE_ADMIN_PRIVATE_KEY, ValueFrom: !Sub "${FirebaseSecretArn}:private_key::" }

@@ -343,7 +343,7 @@ export async function getWatchFeed(sport?: SportId, now: Date = new Date(), filt
     const event = byId.get(item.matchId)
     if (!event) return []
     return [{
-      value: { id: item.videoId, title: item.title, competition: event.competition.name, matchId: item.matchId, thumbnailUrl: `https://i.ytimg.com/vi/${item.videoId}/hqdefault.jpg`, official: { channel: item.channel, state: item.state, startUTC: item.startUTC } },
+      value: { id: item.videoId, title: item.title, competition: event.competition.name, matchId: item.matchId, thumbnailUrl: item.thumbnailUrl, official: { channel: item.channel, state: item.state, startUTC: item.startUTC } },
       facets: eventFacets(event),
       text: [item.title, item.channel, ...eventText(event)],
     }]

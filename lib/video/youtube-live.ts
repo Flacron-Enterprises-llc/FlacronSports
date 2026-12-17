@@ -67,6 +67,8 @@ export interface LiveStreamRecord {
   decision: StreamDecision
   /** Why the rule did or did not tie it, for the admin list. */
   note: string
+  /** Set for platforms whose picture is not at YouTube's address for the id, such as Twitch. */
+  thumbnailUrl?: string | null
 }
 
 export interface LiveStore {

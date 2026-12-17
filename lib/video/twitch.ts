@@ -17,12 +17,23 @@ export const TWITCH_ID = /^tw\d{4,24}$/
  * of those, so a renamed or look-alike channel cannot slip in.
  */
 export const TWITCH_CHANNELS = [
+  // Checked with Twitch's user list on 2026-12-18: name, description and partner status.
   "nba", // NBA
   "nfl", // NFL
+  "mlb", // Major League Baseball
   "mls", // Major League Soccer
   "ufc", // UFC
-  "ballerleagueuk", // Baller League UK, which streams every game live
-  "kingsleague", // Kings League
+  "nascar", // NASCAR
+  "fiba", // FIBA
+  "motogp", // MotoGP
+  "laliga", // LaLiga's own channel
+  "kingsleague", // Kings League Spain and Queens League
+  "ballerleague", // Baller League
+  "ballerleagueuk", // Baller League UK
+  "ballerleagueusa", // Baller League USA
+  "volleyballworld", // Volleyball World, the FIVB's events company
+  "athletesunlimited", // Athletes Unlimited
+  // Left out: "nhl", "seriea" and "nbl" are esports channels, "dazn" is not DAZN's.
 ]
 
 export interface TwitchCredentials {

@@ -528,4 +528,15 @@ describe("indexing", () => {
     const { disallow } = robots().rules as { disallow: string[] }
     expect(disallow).toEqual(expect.arrayContaining(["/app", "/fr/app", "/signin", "/fr/signin", "/api/"]))
   })
+  it("keeps the Azure/IBM mirrors out of crawling entirely, with the sitemap on the primary", () => {
+    vi.stubEnv("SITE_MIRROR", "true")
+    vi.stubEnv("APP_BASE_URL", "https://flacronsport.com")
+    try {
+      const result = robots()
+      expect((result.rules as { disallow: string }).disallow).toBe("/")
+      expect(result.sitemap).toBe("https://flacronsport.com/sitemap.xml")
+    } finally {
+      vi.unstubAllEnvs()
+    }
+  })
 })

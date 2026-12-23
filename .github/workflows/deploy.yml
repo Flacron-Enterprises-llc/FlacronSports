@@ -23,6 +23,39 @@ env:
   ECS_SERVICE: flacron-sport-api
 
 jobs:
+  # Decides whether a push has to redeploy the backend (ECS). The ECS image runs the same Next.js app with
+  # BACKEND_ONLY=true, so only /api routes and the code they use matter there. A push that touches nothing but
+  # web-only paths (pages, components, styles, static files, the mirror files, docs, tests, workflows) skips the
+  # image build and ECS rollout and goes straight to Amplify; the Azure/IBM mirrors (deploy-multicloud.yml) still
+  # follow this workflow. Any other path, a manual run or an unknown base redeploys the backend too.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.diff.outputs.backend }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Changed paths
+        id: diff
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          backend=true
+          if [ "$EVENT" = push ] && [ -n "$BEFORE" ] && ! echo "$BEFORE" | grep -qE '^0+$' && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            files=$(git diff --name-only "$BEFORE" "$GITHUB_SHA")
+            echo "$files"
+            # Web-only: nothing under these paths is imported by app/api or the lib/ code the API runs.
+            # lib/site.ts and lib/marketing.ts are imported by pages only (checked with grep in the PR that added this).
+            web_only='^(app/\[locale\]/|components/|hooks/|public/|fonts/|app/(globals\.css|manifest\.ts|robots\.ts|sitemap\.ts)$|lib/(site|marketing)\.ts$|tailwind\.config\.ts$|postcss\.config\.mjs$|components\.json$|amplify\.yml$|Dockerfile\.web|infra/|docs/|e2e/|tests/|playwright\.config\.ts$|vitest\.config\.ts$|mobile/|\.github/|[^/]+\.md$)'
+            other=$(echo "$files" | grep -vE "$web_only" | grep -v '^$' || true)
+            if [ -z "$other" ]; then backend=false; else echo "backend inputs changed:"; echo "$other"; fi
+          fi
+          echo "backend=$backend" | tee -a "$GITHUB_OUTPUT"
+
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -37,7 +70,8 @@ jobs:
       - run: npm test
 
   deploy:
-    needs: verify
+    needs: [changes, verify]
+    if: needs.changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -91,8 +125,11 @@ jobs:
           echo "Expected $GITHUB_SHA, got $commit" >&2
           exit 1
 
+  # After the backend when it changed (a page never expects an API that is not live yet), or on its own for
+  # web-only changes.
   deploy-frontend:
-    needs: deploy
+    needs: [changes, verify, deploy]
+    if: ${{ !cancelled() && needs.verify.result == 'success' && (needs.deploy.result == 'success' || needs.deploy.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -129,10 +166,14 @@ jobs:
       - name: Smoke test the site
         env:
           APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+          BACKEND_DEPLOYED: ${{ needs.deploy.result == 'success' }}
         run: |
           curl -fsS -o /dev/null "$APP_BASE_URL/"
           curl -fsS -o /dev/null "$APP_BASE_URL/pricing"
-          test "$(curl -fsS "$APP_BASE_URL/api/health" | jq -r .commit)" = "$GITHUB_SHA"
+          # /api/health is answered by ECS, which only carries this commit when the backend was redeployed.
+          if [ "$BACKEND_DEPLOYED" = true ]; then
+            test "$(curl -fsS "$APP_BASE_URL/api/health" | jq -r .commit)" = "$GITHUB_SHA"
+          fi
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$APP_BASE_URL/api/health")" = 200
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$APP_BASE_URL/api/matches?pageSize=3000")" = 401
 

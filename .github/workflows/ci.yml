@@ -29,3 +29,28 @@ jobs:
       - run: npm run build
         env:
           NEXT_TELEMETRY_DISABLED: "1"
+
+  # Azure/IBM web-mirror image (docs/MULTICLOUD.md). Pull requests only: deploy-multicloud builds the release image
+  # itself after the AWS deploy, so main does not pay for this twice.
+  web-image:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build mirror web image (no push)
+        env:
+          DOCKER_BUILDKIT: "1"
+        run: |
+          docker build -f Dockerfile.web --build-arg API_ORIGIN="${{ vars.API_ENDPOINT || 'https://api.invalid' }}" \
+            --build-arg APP_BASE_URL=https://flacronsport.com --build-arg GIT_COMMIT_SHA=${{ github.sha }} -t flacronsports-web:ci .
+      - name: Container smoke (served commit, noindex, canonical on the primary)
+        run: |
+          docker run -d --name web -p 3000:3000 flacronsports-web:ci
+          for i in $(seq 1 30); do curl -fsS localhost:3000/deploy-version.json && break; sleep 2; done
+          curl -fsS localhost:3000/deploy-version.json | grep -q '"commit":"${{ github.sha }}"'
+          curl -fsS -o /dev/null localhost:3000/
+          curl -fsSI localhost:3000/ | grep -qi '^x-robots-tag: noindex'
+          curl -fsSI localhost:3000/pricing | grep -i '^link:' | grep -q '<https://flacronsport.com/pricing>; rel="canonical"'
+          curl -fsS localhost:3000/robots.txt | grep -q 'Disallow: /$'
+          docker logs web | tail -20

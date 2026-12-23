@@ -53,4 +53,5 @@ jobs:
           curl -fsSI localhost:3000/ | grep -qi '^x-robots-tag: noindex'
           curl -fsSI localhost:3000/pricing | grep -i '^link:' | grep -q '<https://flacronsport.com/pricing>; rel="canonical"'
           curl -fsS localhost:3000/robots.txt | grep -q 'Disallow: /$'
+          curl -fsS localhost:3000/ | grep -q 'https://www.twitch.tv/flacronenterprises'
           docker logs web | tail -20

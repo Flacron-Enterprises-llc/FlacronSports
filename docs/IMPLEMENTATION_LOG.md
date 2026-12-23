@@ -129,3 +129,11 @@ Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeS
 - Twitch app "FlacronSport Live" created by the owner (2FA required). Credentials are in Secrets Manager `flacron-sport/production/twitch` ({client_id, client_secret}) and reach ECS through stack parameter `TwitchSecretArn` (change set on 2026-12-18; ImageTag cf0347c).
 - 15 official channels checked against Twitch's user list (name, description, partner status). The first tick resolved all 15.
 - The ScoreBat live list on the same tick held 64 streams, 42 of them tied to a game.
+
+## 2026-12-23 — Azure web mirror, Twitch/Reddit footer, web-only deploys
+
+- Web mirror on Azure Container Apps (`ca-flacronsports-web-prod`, RG `rg-flacronsports-prod`), deployed by `deploy-multicloud.yml` after every successful `Deploy backend` run (docs/MULTICLOUD.md). Merge `db87ec8` (PR #3) set it up; merge `d107876` (PR #4) auto-ran deploy-multicloud 51413275845 and the mirror served `d107876` in `/deploy-version.json`, noindex, canonical on flacronsport.com.
+- IBM Code Engine mirror: code and bootstrap are in place, job gated by `IBM_ENABLED`; not created yet because the IBM CLI login had expired.
+- Footer socials gained Twitch and Reddit (PR #4), live on flacronsport.com and the Azure mirror.
+- Web-only pushes skip the ECS build and rollout (`changes` job in `deploy.yml`): PR #4 ran `deploy` = skipped, Amplify + mirrors deployed. Browser tests now also run after web-only pushes.
+- Firebase authorized domains and the Growth Engine app's allowed domains include the Azure mirror host.

@@ -179,6 +179,8 @@ jobs:
 
   browser-tests:
     needs: deploy-frontend
+    # Also after a web-only push, where the skipped backend job would otherwise skip this one too.
+    if: ${{ !cancelled() && needs.deploy-frontend.result == 'success' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     # Keep this tag equal to the installed @playwright/test version.

@@ -44,6 +44,13 @@ jobs:
         run: |
           docker build -f Dockerfile.web --build-arg API_ORIGIN="${{ vars.API_ENDPOINT || 'https://api.invalid' }}" \
             --build-arg APP_BASE_URL=https://flacronsport.com --build-arg GIT_COMMIT_SHA=${{ github.sha }} -t flacronsports-web:ci .
+      - name: Vulnerability scan (same gate as deploy-multicloud)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: flacronsports-web:ci
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
       - name: Container smoke (served commit, noindex, canonical on the primary)
         run: |
           docker run -d --name web -p 3000:3000 flacronsports-web:ci

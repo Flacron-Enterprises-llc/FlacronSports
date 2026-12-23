@@ -43,9 +43,11 @@ test("the scroll progress bar follows the page", async ({ page }) => {
   await expect.poll(scale).toBeGreaterThan(0.9)
 })
 
-test("the footer has the seven company profiles", async ({ page }) => {
+test("the footer has the nine company profiles", async ({ page }) => {
   await page.goto("/")
-  await expect(page.locator('footer a[aria-label*="Flacron Enterprises on"]')).toHaveCount(7)
+  await expect(page.locator('footer a[aria-label*="Flacron Enterprises on"]')).toHaveCount(9)
+  await expect(page.locator('footer a[href="https://www.twitch.tv/flacronenterprises"]')).toHaveCount(1)
+  await expect(page.locator('footer a[href="https://www.reddit.com/user/flacronenterprises/"]')).toHaveCount(1)
 })
 
 test("data needs an account, and the health check does not", async ({ request }) => {

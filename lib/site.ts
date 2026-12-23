@@ -9,4 +9,6 @@ export const SOCIAL_LINKS = [
   { id: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@flacronenterprises" },
   { id: "youtube", label: "YouTube", href: "https://www.youtube.com/@FlacronEnterprises" },
   { id: "x", label: "X", href: "https://x.com/flacron14958" },
+  { id: "twitch", label: "Twitch", href: "https://www.twitch.tv/flacronenterprises" },
+  { id: "reddit", label: "Reddit", href: "https://www.reddit.com/user/flacronenterprises/" },
 ] as const

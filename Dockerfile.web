@@ -1,0 +1,39 @@
+# Web-tier mirror of flacronsport.com for Azure Container Apps and IBM Code Engine (docs/MULTICLOUD.md).
+# The same Next.js app as Amplify: pages render here and /api/* is forwarded to the AWS backend (API_ORIGIN),
+# exactly as on Amplify. Canonicals point at the primary (APP_BASE_URL) and SITE_MIRROR=true makes every page noindex.
+# The backend image (Dockerfile, BACKEND_ONLY=true on ECS) is separate and unchanged.
+FROM node:22-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+
+FROM node:22-alpine AS builder
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+# Same browser-public build settings as the Amplify app (amplify.yml writes them to .env.production there).
+ARG APP_BASE_URL=https://flacronsport.com
+ARG API_ORIGIN
+ARG COMMUNITY_ENABLED=true
+ARG GIT_COMMIT_SHA=unknown
+ENV NEXT_TELEMETRY_DISABLED=1 SITE_MIRROR=true APP_BASE_URL=$APP_BASE_URL API_ORIGIN=$API_ORIGIN \
+    COMMUNITY_ENABLED=$COMMUNITY_ENABLED NEXT_PUBLIC_COMMUNITY_ENABLED=$COMMUNITY_ENABLED
+RUN test -n "$API_ORIGIN" || { echo "API_ORIGIN build arg is required" >&2; exit 1; }
+RUN printf '{"commit":"%s"}\n' "$GIT_COMMIT_SHA" > public/deploy-version.json && npm run build
+
+FROM node:22-alpine AS runner
+WORKDIR /app
+ARG APP_BASE_URL=https://flacronsport.com
+ARG API_ORIGIN
+ARG COMMUNITY_ENABLED=true
+ARG GIT_COMMIT_SHA=unknown
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 SITE_MIRROR=true \
+    APP_BASE_URL=$APP_BASE_URL API_ORIGIN=$API_ORIGIN COMMUNITY_ENABLED=$COMMUNITY_ENABLED \
+    NEXT_PUBLIC_COMMUNITY_ENABLED=$COMMUNITY_ENABLED GIT_COMMIT_SHA=$GIT_COMMIT_SHA
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 nextjs
+COPY --from=builder /app/public ./public
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+USER nextjs
+EXPOSE 3000
+CMD ["node", "server.js"]

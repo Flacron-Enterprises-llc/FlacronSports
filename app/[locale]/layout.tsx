@@ -24,6 +24,8 @@ export const metadata: Metadata = {
   applicationName: "FlacronSport",
   icons: { icon: "/brand/favicon-48.png", apple: "/brand/apple-touch-icon.png" },
   openGraph: { type: "website", siteName: "FlacronSport", title: "FlacronSport", description: DESCRIPTION, images: ["/brand/fs-logo-full.png"] },
+  // Azure/IBM mirrors (SITE_MIRROR=true) are never indexed; canonicals already point at APP_BASE_URL, the primary.
+  ...(process.env.SITE_MIRROR === "true" ? { robots: { index: false, follow: false } } : {}),
 }
 
 export const viewport: Viewport = {

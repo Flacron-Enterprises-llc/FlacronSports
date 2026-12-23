@@ -19,6 +19,10 @@ const CSP = [
   "frame-ancestors 'none'",
 ].join("; ")
 
+// Azure/IBM web mirrors (Dockerfile.web, docs/MULTICLOUD.md) set SITE_MIRROR=true: every response also says noindex.
+// Amplify (the primary site) never sets it, so flacronsport.com is unchanged.
+const MIRROR = process.env.SITE_MIRROR === "true"
+
 const nextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.resolve("."),
@@ -36,6 +40,7 @@ const nextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          ...(MIRROR ? [{ key: "X-Robots-Tag", value: "noindex, nofollow" }] : []),
         ],
       },
     ]

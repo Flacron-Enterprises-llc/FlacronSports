@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Compass } from "lucide-react"
 import { authButton } from "@/components/auth/auth-ui"
 import { Logo } from "@/components/site/brand"
+import { SocialLinks } from "@/components/site/social-links"
 import { IconBadge, StatusCard } from "@/components/site/status-card"
 import { ThemeToggle } from "@/components/site/theme-toggle"
 import { useLocale } from "@/lib/use-locale"
@@ -36,6 +37,9 @@ export default function NotFound() {
           <Link href={href("/app")} className={authButton.outline}>{t.nav.openDashboard}</Link>
         </StatusCard>
       </main>
+      <footer className="relative flex justify-center px-4 pb-6">
+        <SocialLinks tone="plain" className="flex flex-wrap justify-center gap-1.5" label={t.footer.social} labelFor={(name) => t.footer.socialOn.replace("{name}", name)} />
+      </footer>
     </div>
   )
 }

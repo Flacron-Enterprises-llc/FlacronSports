@@ -50,9 +50,10 @@ describe("marketing site", () => {
   it("uses no digits in illustrative scenes", () => {
     for (const locale of ["en", "fr"] as const) expect(Object.values(getMarketing(locale).scene).flat().join(" ")).not.toMatch(/\d/)
   })
-  it("lists the nine official social profiles in order", () => {
-    expect(SOCIAL_LINKS.map((link) => link.id)).toEqual(["facebook", "instagram", "linkedin", "pinterest", "tiktok", "youtube", "x", "twitch", "reddit"])
+  it("lists the ten official social profiles in order", () => {
+    expect(SOCIAL_LINKS.map((link) => link.id)).toEqual(["facebook", "instagram", "linkedin", "pinterest", "tiktok", "youtube", "x", "twitch", "reddit", "bluesky"])
     expect(SOCIAL_LINKS.find((link) => link.id === "twitch")?.href).toBe("https://www.twitch.tv/flacronenterprises")
     expect(SOCIAL_LINKS.find((link) => link.id === "reddit")?.href).toBe("https://www.reddit.com/user/flacronenterprises/")
+    expect(SOCIAL_LINKS.find((link) => link.id === "bluesky")?.href).toBe("https://bsky.app/profile/flacronenterprises.com")
   })
 })

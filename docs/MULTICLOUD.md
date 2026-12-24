@@ -8,7 +8,7 @@ Azure and IBM run a copy of the same Next.js app (`Dockerfile.web`) that forward
 | Cloud | Resources | URL |
 |---|---|---|
 | Azure (eastus) | RG `rg-flacronsports-prod`: ACR `acrflacronsports` (Basic, newest 3 images kept by the workflow), Log Analytics `log-flacronsports-prod` (30 d), Container Apps env `cae-flacronsports-prod`, app `ca-flacronsports-web-prod` (0.5 vCPU / 1 GiB, min 0 / max 3), identity `id-flacronsports-web-prod` (AcrPull). Deployer app registration `gh-flacronsports-azure-deployer` (OIDC, Contributor on the RG + AcrPush on the ACR). | GitHub env `azure-production` → `WEB_URL` |
-| IBM (us-east) | Resource group `FlacronSports`, Code Engine project `flacronsports-prod`, app `flacronsports-web` (min 0 / max 3), images in `icr.io/flacronsports` (retention: newest 3), pull secret `icr-flacronsports-pull-global`, service IDs `flacronsports-puller` / `flacronsports-deployer`. | GitHub env `ibm-production` → `WEB_URL` |
+| IBM (us-east) | Resource group `FlacronSports`, Code Engine project `flacronsports-prod`, app `flacronsports-web` (min 0 / max 3), images in `icr.io/flacronsports` (retention: newest 3), pull secret `icr-flacronsports-pull-global`, service IDs `flacronsports-puller` / `flacronsports-deployer`. URL https://flacronsports-web.2iqs00tawlfk.us-east.codeengine.appdomain.cloud | GitHub env `ibm-production` → `WEB_URL` |
 
 ## Rules
 

@@ -36,8 +36,7 @@ ibmcloud ce project select --name "$IBM_CE_PROJECT" >/dev/null
 PROJECT_GUID=$(ibmcloud ce project get --name "$IBM_CE_PROJECT" --output json | json "d['guid']")
 
 ibmcloud cr region-set "$ICR_REGION" >/dev/null
-ibmcloud cr namespace-list 2>/dev/null | tr -d '
- ' | grep -x "$ICR_NAMESPACE" >/dev/null || ibmcloud cr namespace-add -g "$IBM_RG" "$ICR_NAMESPACE" >/dev/null
+ibmcloud cr namespace-list 2>/dev/null | tr -d '\r ' | grep -x "$ICR_NAMESPACE" >/dev/null || ibmcloud cr namespace-add -g "$IBM_RG" "$ICR_NAMESPACE" >/dev/null
 # icr.io storage is billed: keep only the newest $ICR_KEEP images per repository (rollback needs the previous one).
 : "${ICR_KEEP:=3}"
 ibmcloud cr retention-policy-set --images "$ICR_KEEP" --force "$ICR_NAMESPACE" >/dev/null

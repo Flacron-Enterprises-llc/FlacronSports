@@ -137,3 +137,10 @@ Stack `flacron-sport` updated once, through a reviewed change set: new `YouTubeS
 - Footer socials gained Twitch and Reddit (PR #4), live on flacronsport.com and the Azure mirror.
 - Web-only pushes skip the ECS build and rollout (`changes` job in `deploy.yml`): PR #4 ran `deploy` = skipped, Amplify + mirrors deployed. Browser tests now also run after web-only pushes.
 - Firebase authorized domains and the Growth Engine app's allowed domains include the Azure mirror host.
+
+## 2026-12-24 — IBM Code Engine mirror live
+
+- `infra/ibm/bootstrap.sh` ran (RG `FlacronSports`, CE project `flacronsports-prod`, app `flacronsports-web`, ICR namespace `flacronsports` with retention newest 3, pull secret `icr-flacronsports-pull-global`, service IDs `flacronsports-puller` / `flacronsports-deployer`; deployer key stored as `ibm-production` secret `IBM_CLOUD_API_KEY`). Fixed the namespace check in the script (a literal newline in `tr -d` made a re-run try to create the namespace again).
+- `ibm-production` variables set, repository variable `IBM_ENABLED=true`. Manual run 51475423164 (target ibm) deployed `369569a`: `/deploy-version.json` matched, noindex, canonical on flacronsport.com, Twitch and Reddit in the footer.
+- Firebase authorized domains (project `flacronsport`) and the Growth Engine app's allowed domains include the IBM host (GE tracking probe from that origin passes the domain check).
+

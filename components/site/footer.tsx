@@ -4,9 +4,9 @@ import { CookiePreferencesButton } from "@/components/consent/consent-ui"
 import type { Dictionary, Locale } from "@/lib/i18n"
 import { POLICIES } from "@/lib/legal/content"
 import { FEATURES } from "@/lib/marketing"
-import { COMPANY_URL, SOCIAL_LINKS } from "@/lib/site"
+import { COMPANY_URL } from "@/lib/site"
 import { Logo } from "./brand"
-import { SocialIcon } from "./social-icons"
+import { SocialLinks } from "./social-links"
 
 export function SiteFooter({ locale, t, href }: { locale: Locale; t: Dictionary; href: (path: string) => string }) {
   const columns = [
@@ -26,21 +26,7 @@ export function SiteFooter({ locale, t, href }: { locale: Locale; t: Dictionary;
             <Logo reversed href={href("/")} />
             <p className="mt-5 font-display text-lg font-semibold leading-snug text-white">{t.footer.tagline}</p>
             <p className="mt-2 text-sm leading-6 text-white/70">{t.footer.subTagline}</p>
-            <ul className="mt-7 flex flex-wrap gap-2" aria-label={t.footer.social}>
-              {SOCIAL_LINKS.map((social) => (
-                <li key={social.id}>
-                  <a
-                    href={social.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label={t.footer.socialOn.replace("{name}", social.label)}
-                    className="inline-flex size-10 items-center justify-center rounded-lg border border-white/15 bg-white/[0.04] text-white/75 transition-[color,background-color,border-color,transform] duration-200 hover:-translate-y-0.5 hover:border-white/30 hover:bg-white/10 hover:text-white"
-                  >
-                    <SocialIcon id={social.id} />
-                  </a>
-                </li>
-              ))}
-            </ul>
+            <SocialLinks className="mt-7 flex flex-wrap gap-2" label={t.footer.social} labelFor={(name) => t.footer.socialOn.replace("{name}", name)} />
           </div>
           {columns.map((column) => (
             <nav key={column.title} aria-label={column.title}>

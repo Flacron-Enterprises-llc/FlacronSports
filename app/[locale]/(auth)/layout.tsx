@@ -2,6 +2,7 @@ import Link from "next/link"
 import { CircleCheck } from "lucide-react"
 import { LanguageLink } from "@/components/auth/auth-ui"
 import { Logo } from "@/components/site/brand"
+import { SocialLinks } from "@/components/site/social-links"
 import { ThemeToggle } from "@/components/site/theme-toggle"
 import { pageContext } from "@/lib/page-context"
 
@@ -50,6 +51,9 @@ export default async function AuthLayout({ children, params }: { children: React
         <main id="main" className="relative flex flex-1 items-start justify-center px-4 pb-12 pt-2 sm:items-center sm:px-8 lg:py-6">
           <div className="w-full min-w-0 max-w-[420px]">{children}</div>
         </main>
+        <footer className="relative flex justify-center px-4 pb-6 sm:px-8">
+          <SocialLinks tone="plain" className="flex flex-wrap justify-center gap-1.5" label={t.footer.social} labelFor={(name) => t.footer.socialOn.replace("{name}", name)} />
+        </footer>
       </div>
     </div>
   )
